@@ -2,6 +2,8 @@ import axios from "axios";
 import crypto from "node:crypto";
 import { Files } from "../mapi/file/main";
 
+export { maskVoiceApiConfig } from "./VoideDriver/util";
+
 /**
  * 云厂商 API 语音模型 provider 注册表（当前仅支持语音合成 soundTts）
  *
