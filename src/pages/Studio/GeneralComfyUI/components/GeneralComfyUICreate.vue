@@ -13,13 +13,9 @@ const emit = defineEmits<{
 
 const generalComfyUIForm = ref<InstanceType<typeof GeneralComfyUIForm>>();
 
-onMounted(() => {
-    
-});
+onMounted(() => {});
 
-onUnmounted(() => {
-    
-});
+onUnmounted(() => {});
 
 const doSubmit = async () => {
     if (isSubmitting.value) return;

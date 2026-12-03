@@ -29,12 +29,8 @@ const { isIndeterminate, isAllChecked, onCheckAll, checkRecords } = useCheckAll(
 
 const stepsVisible = ref(false);
 
-onMounted(() => {
-    
-});
-onUnmounted(() => {
-    
-});
+onMounted(() => {});
+onUnmounted(() => {});
 </script>
 
 <template>

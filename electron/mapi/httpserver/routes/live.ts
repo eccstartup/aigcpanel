@@ -14,8 +14,6 @@ const router = Router();
 // data_storage 中直播音色的 biz 标识（与 src/service/StorageService.ts 保持一致）
 const LIVE_VOICE_BIZ = "LiveVoice";
 
-
-
 /**
  * 构建模型调用所需的 ServerInfo。
  * 与渲染层 serverStore.serverInfo 保持一致：LOCAL/REMOTE 使用数据目录的绝对路径。
@@ -61,7 +59,7 @@ const synthesize = async (voice: any, text: string): Promise<string> => {
     let cloudRecord: any = null;
     // 云模型未命中时的诊断信息（目录失败原因 / 云端目录版本）
     let cloudModelHint = "";
-    
+
     if (!server) {
         const sameName = records.filter(
             (r: any) => r.name === content.serverName,

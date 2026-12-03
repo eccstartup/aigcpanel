@@ -2,7 +2,6 @@
 import { nextTick, onMounted, onUnmounted, ref } from "vue";
 import FeedbackTicketButton from "../components/common/FeedbackTicketButton.vue";
 
-
 import { TimeUtil } from "../lib/util";
 import { AppConfig } from "../config";
 import { t } from "../lang";
@@ -12,8 +11,6 @@ import { VideoTemplateService } from "../service/VideoTemplateService";
 import Router from "../router";
 import { AllApps } from "../apps/all";
 import { testActionSet, testActionUnset } from "../utils/test";
-
-
 
 const usageData = ref({
     soundGenerate: undefined as undefined | number,
@@ -336,7 +333,6 @@ onUnmounted(() => {
 
             <!-- 模型市场 / 工单反馈 -->
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-
                 <a
                     :href="AppConfig.marketUrl"
                     target="_blank"
@@ -457,7 +453,6 @@ onUnmounted(() => {
             </div>
         </div>
     </div>
-    
 </template>
 
 <style scoped></style>

@@ -49,12 +49,9 @@ const onTemplateChange = async (id: number) => {
 onMounted(async () => {
     const old = StorageUtil.getObject("VideoGenFlowCreate.formData");
     formData.value.text = old.text || "";
-    
 });
 
-onUnmounted(() => {
-    
-});
+onUnmounted(() => {});
 
 watch(
     () => formData.value,

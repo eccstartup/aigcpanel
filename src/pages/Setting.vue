@@ -149,7 +149,6 @@ onUnmounted(() => {
                         </div>
                         <div>
                             <div class="flex flex-wrap gap-1">
-                                
                                 <ModelPromptDataConfigButton
                                     :title="t('sound.asrOptimizePrompt')"
                                     name="SoundReplaceAsrResultOptimizedPrompt"

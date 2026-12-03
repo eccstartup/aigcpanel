@@ -19,13 +19,9 @@ const { clearDraft } = dataAutoSaveDraft(
     formData.value,
 );
 
-onMounted(() => {
-    
-});
+onMounted(() => {});
 
-onUnmounted(() => {
-    
-});
+onUnmounted(() => {});
 
 const doSubmit = async () => {
     const textToVideoValue = await textToVideoForm.value?.getValue();

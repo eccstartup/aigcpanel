@@ -6,8 +6,6 @@ import { Dialog } from "../../lib/dialog";
 import { t } from "../../lang";
 import { mapError } from "../../lib/error";
 
-
-
 const serverStore = useServerStore();
 
 const props = defineProps<{
@@ -42,7 +40,6 @@ const checkService = async () => {
 watch(
     () => [props.record.runtime?.status, props.record.runtime?.autoStartStatus],
     () => {
-        
         checkService().then();
     },
 );
@@ -53,15 +50,11 @@ const loading = ref(false);
 const httpUrl = ref("");
 const workflows = ref<any[]>([]);
 
-
 // 流程管理按钮是否显示：PRO 构建（enableWorkflowManager）。
 // 非 PRO 构建时 #if 移除上方逻辑，恒为 false（按钮不渲染，且不会因模板引用未定义变量报错）
 const showWorkflowManager = computed(() => {
-    
     return false;
 });
-
-
 
 onMounted(async () => {
     if (!isComfyUI()) {
@@ -84,7 +77,7 @@ const loadWorkflows = async () => {
         const serverInfo = await serverStore.serverInfo(props.record);
         const configRes = await $mapi.server.config(serverInfo);
         httpUrl.value = configRes?.data?.httpUrl || "";
-        
+
         workflows.value = configRes?.data?.workflows || [];
     } catch (e) {
         Dialog.tipError(mapError(e));

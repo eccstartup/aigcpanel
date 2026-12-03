@@ -47,12 +47,9 @@ const doRefresh = async () => {
 
 onMounted(async () => {
     await doRefresh();
-    
 });
 
-onUnmounted(() => {
-    
-});
+onUnmounted(() => {});
 
 const deleteRecord = async (record: VideoTemplateRecord) => {
     const res = await VideoTemplateService.delete(record);

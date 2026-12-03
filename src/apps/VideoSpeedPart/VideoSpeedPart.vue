@@ -34,12 +34,9 @@ const taskStore = useTaskStore();
 
 onMounted(async () => {
     await doRefresh();
-    
 });
 
-onUnmounted(() => {
-    
-});
+onUnmounted(() => {});
 </script>
 
 <template>

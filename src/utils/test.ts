@@ -95,5 +95,3 @@ export function testPushError(msg: string): void {
 export function initTestRegistry(): void {
     window.__test = testRegistry;
 }
-
-

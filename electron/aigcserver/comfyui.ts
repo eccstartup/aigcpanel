@@ -11,7 +11,6 @@ import { t } from "../config/lang";
 import { createPrepareSupport } from "./prepare";
 import { normalizeWorkflowParams } from "./comfyuiParam";
 
-
 /**
  * ComfyUI 服务器管理（type=comfyui 的模型服务）
  *
@@ -174,7 +173,7 @@ export const ComfyUIServer = function (config: any = null): ServerContext {
             env["PYTHONIOENCODING"] = "utf-8";
             // 动态端口注入，避免多实例冲突
             env["AIGCPANEL_SERVER_PORT"] = `${serverRuntime.port}`;
-            
+
             // 空闲自动退出时间（秒）通过 launcherPrepareConfigJson 的 setting 通用传递
             // （config.setting.idleTimeout，服务端读取；默认 60，0 = 常驻不退出）
             // 开发模式跳过 launcher 登录检查（生产环境由平台认证，勿设置）
@@ -504,7 +503,7 @@ export const ComfyUIServer = function (config: any = null): ServerContext {
                 data: {
                     httpUrl: serverRuntime.port ? this.url() : null,
                     content: ``,
-                    
+
                     // 全部工作流（ComfyUI 流程管理弹窗用）
                     workflows: allWorkflows,
                     functions,

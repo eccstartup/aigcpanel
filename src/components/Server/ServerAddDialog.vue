@@ -15,7 +15,6 @@ import { EnumServerType, ServerRecord } from "../../types/Server";
 import { isDev } from "../../lib/env";
 import ServerAddResolvePanel from "./ServerAddResolvePanel.vue";
 
-
 const resolvePanel = ref<InstanceType<typeof ServerAddResolvePanel> | null>(
     null,
 );
@@ -432,5 +431,4 @@ const emit = defineEmits({
             </div>
         </div>
     </a-modal>
-    
 </template>

@@ -13,7 +13,6 @@ export const Dialog = {
         Message.warning(msg);
     },
     tipError: (msg: string) => {
-        
         Message.error(msg);
     },
     confirm: (content: string, title: string | null = null): Promise<void> => {

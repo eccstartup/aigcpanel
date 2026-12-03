@@ -32,13 +32,9 @@ const { isIndeterminate, isAllChecked, onCheckAll, checkRecords } = useCheckAll(
 const stepsVisible = ref(false);
 const taskStore = useTaskStore();
 
-onMounted(async () => {
-    
-});
+onMounted(async () => {});
 
-onUnmounted(() => {
-    
-});
+onUnmounted(() => {});
 </script>
 
 <template>

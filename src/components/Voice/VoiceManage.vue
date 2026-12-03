@@ -103,12 +103,9 @@ const doRefresh = async () => {
 
 onMounted(async () => {
     await doRefresh();
-    
 });
 
-onUnmounted(() => {
-    
-});
+onUnmounted(() => {});
 
 const onChangeTitle = async (record: VoiceRecord, value: string) => {
     if (guardPreviewBusy(record)) {

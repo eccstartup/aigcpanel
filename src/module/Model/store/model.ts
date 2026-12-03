@@ -34,7 +34,6 @@ export type ModelItem = {
 };
 
 const mapModelError = (e: any, provider: Provider) => {
-    
     return mapError(e);
 };
 
@@ -160,7 +159,6 @@ export const modelStore = defineStore("model", {
                 }
             }
             this.providers = results;
-            
         },
         async enabledModels(type?: ModelType): Promise<ModelItem[]> {
             const results: ModelItem[] = [];
@@ -187,9 +185,7 @@ export const modelStore = defineStore("model", {
             });
             return results;
         },
-        async refreshBuildIn(buildInProviderData?: any) {
-            
-        },
+        async refreshBuildIn(buildInProviderData?: any) {},
         async add(provider: Partial<Provider>) {
             const p = {
                 id: provider.id || StringUtil.random(8),
@@ -236,7 +232,6 @@ export const modelStore = defineStore("model", {
             }
         },
         async test(providerId: string, modelId: string) {
-            
             const provider = this.providers.find((p) => p.id === providerId);
             if (!provider) {
                 return;
@@ -280,7 +275,6 @@ export const modelStore = defineStore("model", {
             modelId: string,
             type: ModelType,
         ): Promise<{ provider?: Provider; model?: Model; msg?: string }> {
-            
             if (!providerId || !modelId) {
                 Dialog.tipError(t("hint.selectModel"));
                 return { msg: t("hint.selectModel") };
@@ -289,7 +283,7 @@ export const modelStore = defineStore("model", {
             if (!provider) {
                 return { msg: "provider not found" };
             }
-            
+
             const m = provider.data.models.find((m) => m.id === modelId);
             if (!m) {
                 return { msg: "model not found" };

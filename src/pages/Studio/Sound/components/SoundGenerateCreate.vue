@@ -22,12 +22,9 @@ const formData = ref({
 onMounted(async () => {
     const old = StorageUtil.getObject("SoundGenerateCreate.formData");
     formData.value.text = old.text || "";
-    
 });
 
-onUnmounted(() => {
-    
-});
+onUnmounted(() => {});
 
 const doSubmit = async () => {
     const value = await soundGenerateForm.value?.getValue();

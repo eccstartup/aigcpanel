@@ -62,8 +62,6 @@ const doSubmit = async () => {
     clearDraft();
     return id;
 };
-
-
 </script>
 
 <template>

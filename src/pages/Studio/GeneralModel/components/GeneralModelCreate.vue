@@ -13,13 +13,9 @@ const emit = defineEmits<{
 
 const generalModelForm = ref<InstanceType<typeof GeneralModelForm>>();
 
-onMounted(() => {
-    
-});
+onMounted(() => {});
 
-onUnmounted(() => {
-    
-});
+onUnmounted(() => {});
 
 const doSubmit = async () => {
     if (isSubmitting.value) return;

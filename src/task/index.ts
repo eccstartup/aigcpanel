@@ -85,7 +85,6 @@ import { SoundAsr } from "./SoundAsr";
 import { SoundGenerate } from "./SoundGenerate";
 import { VideoGen } from "./VideoGen";
 
-
 const taskStore = useTaskStore();
 const serverStore = useServerStore();
 
@@ -125,7 +124,6 @@ export const tasks = {
     // general apps
     GeneralModel,
     GeneralComfyUI,
-    
 };
 
 export const taskCleaners = {
@@ -159,7 +157,6 @@ export const taskCleaners = {
     // general cleaners（归档到 hub 的结果文件清理）
     GeneralModel: GeneralModelCleaner,
     GeneralComfyUI: GeneralComfyUICleaner,
-    
 };
 
 export const TaskManager = {
@@ -198,13 +195,13 @@ export const TaskManager = {
                 }
             },
         );
-        
+
         nextTick(async () => {
             await serverStore.waitReady();
             for (const k in tasks) {
                 await TaskService.restoreForTask(k as any);
             }
-            
+
             for (const k in taskCleaners) {
                 TaskService.registerCleaner(k as any, taskCleaners[k]);
             }

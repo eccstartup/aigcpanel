@@ -27,7 +27,6 @@ import store from "../index";
 import { useTaskStore } from "./task";
 import { ServerInfo } from "../../../electron/mapi/server/type";
 
-
 const taskStore = useTaskStore();
 const serverRuntime = ref<Map<string, ServerRuntime>>(new Map());
 // 权重按需下载：同一模型的在途下载 promise，多个入口复用同一个任务
@@ -366,7 +365,6 @@ export const serverStore = defineStore("server", {
         },
         async waitReady() {
             await wait(() => this.isReady);
-            
         },
         async init() {
             // 曾被要求过离线授权的模型列表：刷新/重启后仍能在卡片上找回授权入口
@@ -1161,14 +1159,12 @@ export const serverStore = defineStore("server", {
             await $mapi.storage.set("server", "records", savedRecords);
         },
         async getByKey(key: string): Promise<ServerRecord | undefined> {
-            
             return this.records.find((record) => record.key === key);
         },
         async getByNameVersion(
             name: string,
             version: string,
         ): Promise<ServerRecord | undefined> {
-            
             return this.records.find(
                 (record) => record.name === name && record.version === version,
             );

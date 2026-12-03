@@ -19,13 +19,9 @@ const { clearDraft } = dataAutoSaveDraft(
     formData.value,
 );
 
-onMounted(() => {
-    
-});
+onMounted(() => {});
 
-onUnmounted(() => {
-    
-});
+onUnmounted(() => {});
 
 const doSubmit = async () => {
     const textToImageValue = await textToImageForm.value?.getValue();
