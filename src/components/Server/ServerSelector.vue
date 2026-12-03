@@ -8,7 +8,6 @@ import { mapError } from "../../lib/error";
 
 const serverStore = useServerStore();
 
-
 const select = ref<any>(null);
 // 权重未就绪的模型在下拉中置灰且不可选中
 const availability = (server: any) => serverStore.serverAvailability(server);
@@ -55,36 +54,13 @@ const valueAutoStartStatus = computed(() => {
     return server?.runtime.autoStartStatus || EnumServerStatus.STOPPED;
 });
 const valueStatus = computed(() => {
-    
     return (
         serverStore.records.find((s) => s.key === select.value.modelValue)
             ?.status || EnumServerStatus.STOPPED
     );
 });
-let showCloudOptgroup = false;
-
-// Cloud catalog state: an empty group must say why it is empty instead of
-// vanishing, otherwise users read it as "nothing here, I have to add it".
-const cloudLoading = computed(() => {
-    
-    return false;
-});
-const cloudLoadFailed = computed(() => {
-    
-    return false;
-});
-const doCloudRetry = async () => {
-    
-};
-// Opening the dropdown is the moment the user looks for cloud models: retry
-// a failed catalog first so they do not have to reload the whole app.
-const onPopupVisibleChange = (visible: boolean) => {
-    
-};
 const hasRecords = computed(() => {
-    let count = recordsFilter.value.length;
-    
-    return count > 0;
+    return recordsFilter.value.length > 0;
 });
 const emit = defineEmits({
     update: (config: any) => true,
@@ -97,24 +73,7 @@ const popupVisible = ref(false);
 const availableLocalCount = computed(
     () => recordsFilter.value.filter((s) => availability(s).available).length,
 );
-const showModelEntry = computed(() => {
-    let cloudCount = 0;
-    
-    // Not gated on the cloud catalog being loaded: the local list is known
-    // immediately, and the only way out must not wait on a network request.
-    return availableLocalCount.value === 0 && cloudCount === 0;
-});
-// One conditional slot only: Arco renders the footer wrapper whenever the slot
-// exists, so an always-present slot would draw an empty bordered strip.
-const footerMode = computed(() => {
-    if (showModelEntry.value) {
-        return "entry";
-    }
-    if (cloudLoadFailed.value) {
-        return "retry";
-    }
-    return "";
-});
+const showModelEntry = computed(() => availableLocalCount.value === 0);
 const doNeedModel = () => {
     popupVisible.value = false;
     emit("needModel");
@@ -125,25 +84,18 @@ watch(
         if (!value) {
             return;
         }
-        let config: any = null;
-        
-        if (!config) {
-            const server = await serverStore.getByKey(value);
-            if (server) {
-                const res = await window.$mapi.server.config(
-                    await serverStore.serverInfo(server),
-                );
-                if (res.code) {
-                    Dialog.tipError(mapError(res.msg));
-                    return;
-                }
-                config = res.data;
-            }
-        }
-        if (!config) {
+        const server = await serverStore.getByKey(value);
+        if (!server) {
             return;
         }
-        emit("update", config);
+        const res = await window.$mapi.server.config(
+            await serverStore.serverInfo(server),
+        );
+        if (res.code) {
+            Dialog.tipError(mapError(res.msg));
+            return;
+        }
+        emit("update", res.data);
     },
 );
 </script>
@@ -156,7 +108,6 @@ watch(
         size="small"
         class="min-w-64"
         style="height: 32px"
-        @popup-visible-change="onPopupVisibleChange"
     >
         <a-optgroup :label="$t('model.localModel')">
             <a-option
@@ -197,53 +148,8 @@ watch(
                 </div>
             </a-option>
         </a-optgroup>
-        <a-optgroup
-            v-if="showCloudOptgroup"
-            :label="$t('model.cloudGroupHint')"
-        >
-            <a-option
-                v-for="server in cloudRecordsFilter"
-                :key="server.key"
-                :value="server.key"
-            >
-                <div
-                    class="flex items-center py-2 flex-nowrap truncate no-wrap"
-                >
-                    <div
-                        class="w-2 h-2 bg-green-500 rounded-full mr-1 flex-shrink-0"
-                    ></div>
-                    <div class="text-xs flex-grow">
-                        {{ server.title }}
-                    </div>
-                    <span
-                        class="ml-2 flex-shrink-0 rounded bg-green-50 px-1 text-[10px] leading-4 text-green-600 dark:bg-green-900/30 dark:text-green-400"
-                    >
-                        {{ $t("model.cloudFreeTag") }}
-                    </span>
-                </div>
-            </a-option>
-            <a-option
-                v-if="!cloudRecordsFilter.length"
-                value="__cloud_placeholder__"
-                disabled
-            >
-                <div class="text-xs py-2 text-gray-400">
-                    {{
-                        cloudLoading
-                            ? $t("model.cloudLoading")
-                            : cloudLoadFailed
-                              ? $t("model.cloudLoadFailed")
-                              : $t("model.cloudEmpty")
-                    }}
-                </div>
-            </a-option>
-        </a-optgroup>
-        <a-optgroup
-            v-if="!showCloudOptgroup"
-            :label="$t('model.upgradeProForCloud')"
-        ></a-optgroup>
-        <template v-if="footerMode" #footer>
-            <div v-if="footerMode === 'entry'" class="py-1">
+        <template v-if="showModelEntry" #footer>
+            <div class="py-1">
                 <a-button
                     type="text"
                     long
@@ -255,23 +161,6 @@ watch(
                     </template>
                     {{ $t("model.selectorEntry") }}
                 </a-button>
-                <!-- Cloud catalog failing must not hide the local way out -->
-                <div
-                    v-if="cloudLoadFailed"
-                    class="px-3 pb-1 text-xs text-gray-400 cursor-pointer hover:text-gray-600"
-                    @click="doCloudRetry"
-                >
-                    <icon-refresh class="mr-1" />
-                    {{ $t("model.cloudRetry") }}
-                </div>
-            </div>
-            <div
-                v-else
-                class="cursor-pointer px-3 py-2 text-xs text-blue-600 hover:bg-gray-100 dark:hover:bg-gray-700"
-                @click="doCloudRetry"
-            >
-                <icon-refresh class="mr-1" />
-                {{ $t("model.cloudRetry") }}
             </div>
         </template>
         <template #label="{ data }">

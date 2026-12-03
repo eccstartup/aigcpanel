@@ -1,11 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from "vue";
 import ServerContentInfoAction from "../Server/ServerContentInfoAction.vue";
-import {
-    VOICE_BIZ_LIVE,
-    VoiceRecord,
-    VoiceServiceType,
-} from "../../service/VoiceService";
+import { VoiceRecord, VoiceServiceType } from "../../service/VoiceService";
 import { useServerStore } from "../../store/modules/server";
 import { EnumServerType } from "../../types/Server";
 import Router from "../../router";
@@ -27,7 +23,7 @@ const emit = defineEmits(["update:modelValue", "model-config"]);
 
 const goManage = () => {
     Router.push({
-        path: props.service.biz === VOICE_BIZ_LIVE ? "/live" : "/video",
+        path: "/video",
         query: { tab: "voice" },
     });
 };

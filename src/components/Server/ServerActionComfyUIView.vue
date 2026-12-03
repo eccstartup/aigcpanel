@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useServerStore } from "../../store/modules/server";
-import { useUserStore } from "../../store/modules/user";
 import { EnumServerStatus, ServerRecord } from "../../types/Server";
 import { Dialog } from "../../lib/dialog";
 import { t } from "../../lang";
@@ -10,7 +9,6 @@ import { mapError } from "../../lib/error";
 
 
 const serverStore = useServerStore();
-const userStore = useUserStore();
 
 const props = defineProps<{
     record: ServerRecord;
@@ -56,7 +54,7 @@ const httpUrl = ref("");
 const workflows = ref<any[]>([]);
 
 
-// 流程管理按钮是否显示：PRO 构建（enableWorkflowManager）且 VIP 用户。
+// 流程管理按钮是否显示：PRO 构建（enableWorkflowManager）。
 // 非 PRO 构建时 #if 移除上方逻辑，恒为 false（按钮不渲染，且不会因模板引用未定义变量报错）
 const showWorkflowManager = computed(() => {
     
@@ -69,14 +67,6 @@ onMounted(async () => {
     if (!isComfyUI()) {
         return;
     }
-    
-    try {
-        
-        await userStore.waitInit();
-    } catch (e) {
-        /* 忽略 */
-    }
-    
     await checkService();
 });
 

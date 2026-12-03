@@ -457,35 +457,6 @@ type DefsMapi = {
         // channel main <-> render
         channelSend: (channel: string, data: any) => Promise<void>;
     };
-    user: {
-        open: (option?: {
-            readyParam: {
-                page?: string;
-                [key: string]: any;
-            };
-        }) => Promise<void>;
-        get: () => Promise<{
-            apiToken: string;
-            user: {
-                id: string;
-                name: string;
-                avatar: string;
-            };
-            data: {};
-            basic: {};
-        }>;
-        refresh: () => Promise<void>;
-        getApiToken: () => Promise<string>;
-        getWebEnterUrl: (url: string) => Promise<string>;
-        openWebUrl: (url: string) => Promise<void>;
-        apiPost: (
-            url: string,
-            data: Record<string, any>,
-            option?: {
-                throwException?: boolean;
-            },
-        ) => Promise<any>;
-    };
     misc: {
         getZipFileContent: (path: string, pathInZip: string) => Promise<string>;
         unzip: (

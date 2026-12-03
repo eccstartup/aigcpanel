@@ -9,11 +9,9 @@ type EventType = "APP_READY" | "CALL_PAGE" | "CHANNEL" | "BROADCAST";
 type BroadcastType =
     | "ConfigChange"
     | "ConfigEnvChange"
-    | "UserChange"
     | "DarkModeChange"
     | "HotkeyWatch"
     | "Notice"
-    | "MonitorEvent"
     | "UpdaterState";
 
 const broadcast = (

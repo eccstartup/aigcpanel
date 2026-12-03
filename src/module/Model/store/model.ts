@@ -2,13 +2,11 @@ import { defineStore } from "pinia";
 import store from "../../../store/index";
 
 import { debounce } from "lodash-es";
-import { watch } from "vue";
 import { AppConfig } from "../../../config";
 import { t } from "../../../lang";
 import { Dialog } from "../../../lib/dialog";
 import { mapError } from "../../../lib/error";
 import { ObjectUtil, StringUtil } from "../../../lib/util";
-import { useUserStore } from "../../../store/modules/user";
 import { SystemModels } from "../models";
 import { ModelChatResult, ModelProvider } from "../provider/provider";
 import {
@@ -25,8 +23,6 @@ import {
     Provider,
 } from "../types";
 
-const userStore = useUserStore();
-
 export type ModelItem = {
     id: string;
     providerId: string;
@@ -36,16 +32,6 @@ export type ModelItem = {
     modelName: string;
     modelType: ModelType;
 };
-
-watch(
-    () => userStore.data,
-    (newValue) => {
-        model.init().then();
-    },
-    {
-        deep: true,
-    },
-);
 
 const mapModelError = (e: any, provider: Provider) => {
     

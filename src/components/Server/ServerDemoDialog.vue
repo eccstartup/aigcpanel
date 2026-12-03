@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { ServerCloudRecord } from "../../store/modules/serverCloud";
+
+type ServerDemoRecord = {
+    title?: string;
+    demo?: any[];
+};
 
 const visible = ref(false);
 
-const record = ref<ServerCloudRecord | null>(null);
+const record = ref<ServerDemoRecord | null>(null);
 
-const show = (r: ServerCloudRecord) => {
+const show = (r: ServerDemoRecord) => {
     record.value = r;
     visible.value = true;
 };

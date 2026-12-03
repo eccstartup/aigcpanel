@@ -13,15 +13,10 @@ const routes = [
             },
             { path: "server", component: () => import("./pages/Server.vue") },
             { path: "tool", component: () => import("./pages/Apps.vue") },
-            { path: "live", component: () => import("./pages/Live.vue") },
-            {
-                path: "workflow",
-                component: () => import("./pages/Workflow.vue"),
-            },
-            
             { path: "setting", component: () => import("./pages/Setting.vue") },
         ],
     },
+    { path: "/:pathMatch(.*)*", redirect: "/" },
 ];
 
 const router = createRouter({

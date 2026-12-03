@@ -15,7 +15,6 @@ import {
     summarizePrepareDisks,
 } from "../../lib/prepareDownload";
 import { TimeUtil, wait } from "../../lib/util";
-import { StorageService } from "../../service/StorageService";
 import { TaskService, TaskRecord } from "../../service/TaskService";
 import {
     EnumServerStatus,
@@ -160,13 +159,6 @@ const createEventChannel = (
                 break;
             case "action":
                 switch (data.type) {
-                    case "LoginRequired":
-                        Dialog.tipError(data.msg || t("common.loginRequired"));
-                        setTimeout(() => {
-                            $mapi.user.open().then();
-                        }, 2000);
-                        break;
-                    
                     // 离线授权未激活：弹窗输入授权码，写入 auth.json 后继续启动
                     case "OfflineAuthRequired": {
                         // 记下这个模型：之后即使取消弹窗，也能从卡片「更多」里找回入口
@@ -230,14 +222,6 @@ const createEventChannel = (
                         break;
                     }
                 }
-                break;
-            case "liveTalk":
-                StorageService.add("LiveTalk", {
-                    title: data.title,
-                    content: {
-                        content: data.content,
-                    },
-                }).then();
                 break;
             case "taskRunning":
             case "taskResult":

@@ -5,7 +5,6 @@ import { Events } from "../event/main";
 import { Apps } from "../app";
 import { Files } from "../file/main";
 import fs from "node:fs";
-import User, { UserApi } from "../user/main";
 import { EncodeUtil, MemoryMapCacheUtil } from "../../lib/util";
 import { ServerContext, ServerFunctionDataType } from "./type";
 import { UploadUtil } from "../../lib/upload";
@@ -273,7 +272,6 @@ const setExtraEnv = (env: Record<string, string>) => {
 
 const env = async () => {
     const result = {};
-    result["AIGCPANEL_SERVER_API_TOKEN"] = await User.getApiToken();
     result["AIGCPANEL_SERVER_UUID"] = platformUUID();
     // 合并透传的 AIGCPANEL_* 环境变量（不覆盖服务端固定变量）
     for (const k in extraEnv) {

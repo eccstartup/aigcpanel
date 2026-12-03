@@ -10,10 +10,8 @@ import ModelAddDialog from "./components/ModelAddDialog.vue";
 import ModelEditDialog from "./components/ModelEditDialog.vue";
 import ProviderTestDialog from "./components/ProviderTestDialog.vue";
 import { getModelLogo } from "./models";
-import { useUserStore } from "../../store/modules/user";
 import { useSettingStore } from "../../store/modules/setting";
 
-const userStore = useUserStore();
 const setting = useSettingStore();
 const modelStore = useModelStore();
 const providerAdd = ref<InstanceType<typeof ProviderAddDialog> | null>(null);

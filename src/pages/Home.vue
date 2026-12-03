@@ -8,7 +8,6 @@ import { AppConfig } from "../config";
 import { t } from "../lang";
 import { TaskService } from "../service/TaskService";
 
-import { StorageService } from "../service/StorageService";
 import { VideoTemplateService } from "../service/VideoTemplateService";
 import Router from "../router";
 import { AllApps } from "../apps/all";
@@ -24,9 +23,6 @@ const usageData = ref({
     videoGenToday: undefined as undefined | number,
     toolTotal: undefined as undefined | number,
     toolTotalToday: undefined as undefined | number,
-    
-    liveAvatarCount: undefined as undefined | number,
-    liveKnowledgeCount: undefined as undefined | number,
 });
 
 const doUrl = (url: string) => {
@@ -50,8 +46,6 @@ onMounted(async () => {
             videoGenToday,
             taskTotal,
             taskTotalToday,
-            liveAvatarCount,
-            liveKnowledgeCount,
         ] = await Promise.all([
             TaskService.count("SoundGenerate"),
             TaskService.count("SoundGenerate", todayStartTimestamp),
@@ -60,8 +54,6 @@ onMounted(async () => {
             TaskService.count("VideoGen", todayStartTimestamp),
             TaskService.count(null),
             TaskService.count(null, todayStartTimestamp),
-            StorageService.count("LiveAvatar"),
-            StorageService.count("LiveKnowledge"),
         ]);
         usageData.value.soundGenerate = soundGenerate;
         usageData.value.soundGenerateToday = soundGenerateToday;
@@ -76,9 +68,6 @@ onMounted(async () => {
             0,
             taskTotalToday - soundGenerateToday - videoGenToday,
         );
-        usageData.value.liveAvatarCount = liveAvatarCount;
-        usageData.value.liveKnowledgeCount = liveKnowledgeCount;
-        
     });
 });
 
@@ -197,28 +186,6 @@ onUnmounted(() => {
                         <icon-tool class="text-amber-500 text-2xl" />
                     </div>
                 </div>
-                
-                <div
-                    class="bg-white dark:bg-gray-800 rounded-xl p-5 cursor-pointer hover:shadow-md border border-gray-100 dark:border-gray-700 transition-all group flex items-center justify-between relative overflow-hidden"
-                    data-nav="live"
-                    @click="$router.push('/live')"
-                >
-                    <div class="flex-grow z-10 w-0">
-                        <div
-                            class="font-bold text-gray-800 dark:text-gray-200 text-base mb-1"
-                        >
-                            {{ $t("home.live") }}
-                        </div>
-                        <div class="text-gray-500 text-xs truncate pr-2">
-                            {{ $t("intro.interactionSupport") }}
-                        </div>
-                    </div>
-                    <div
-                        class="w-12 h-12 rounded-full bg-rose-50 dark:bg-rose-900/30 flex items-center justify-center flex-shrink-0 group-hover:scale-125 group-hover:rotate-12 transition-all duration-300"
-                    >
-                        <icon-live-broadcast class="text-rose-500 text-2xl" />
-                    </div>
-                </div>
             </div>
 
             <!-- 数据统计 -->
@@ -229,7 +196,7 @@ onUnmounted(() => {
                     <icon-bar-chart />
                     {{ $t("dashboard.statistics") }}
                 </div>
-                <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+                <div class="grid grid-cols-2 lg:grid-cols-3 gap-3">
                     <!-- 语音合成 -->
                     <div
                         class="flex flex-col gap-2 p-3 rounded-lg bg-indigo-50 dark:bg-indigo-900/20"
@@ -364,49 +331,11 @@ onUnmounted(() => {
                             </div>
                         </div>
                     </div>
-                    
-                    <!-- 智能直播 -->
-                    <div
-                        class="flex flex-col gap-2 p-3 rounded-lg bg-rose-50 dark:bg-rose-900/20"
-                    >
-                        <div class="flex items-center gap-1.5">
-                            <span
-                                class="w-2 h-2 rounded-full bg-rose-500 flex-shrink-0"
-                            ></span>
-                            <span
-                                class="text-xs font-medium text-gray-600 dark:text-gray-400"
-                                >{{ $t("home.live") }}</span
-                            >
-                        </div>
-                        <div class="flex items-end gap-4">
-                            <div>
-                                <div
-                                    class="text-xl font-bold text-gray-800 dark:text-gray-100"
-                                >
-                                    {{ usageData.liveAvatarCount ?? "-" }}
-                                </div>
-                                <div class="text-xs text-gray-400">
-                                    {{ $t("home.avatar") }}
-                                </div>
-                            </div>
-                            <div>
-                                <div
-                                    class="text-xl font-bold text-gray-800 dark:text-gray-100"
-                                >
-                                    {{ usageData.liveKnowledgeCount ?? "-" }}
-                                </div>
-                                <div class="text-xs text-gray-400">
-                                    {{ $t("home.knowledgeBase") }}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
                 </div>
             </div>
 
-            <!-- 云端 AI 模型 / 模型市场 / 工单反馈 -->
+            <!-- 模型市场 / 工单反馈 -->
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-                
 
                 <a
                     :href="AppConfig.marketUrl"

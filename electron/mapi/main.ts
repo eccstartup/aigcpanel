@@ -7,7 +7,6 @@ import file from "./file/main";
 import event from "./event/main";
 import ui from "./ui";
 import keys from "./keys/main";
-import user from "./user/main";
 import misc from "./misc/main";
 import updater from "./updater/main";
 import server from "./server/main";
@@ -24,7 +23,6 @@ const $mapi = {
     event,
     ui,
     keys,
-    user,
     misc,
     updater,
     server,
@@ -33,7 +31,6 @@ const $mapi = {
 
 export const MAPI = {
     async init() {
-        await $mapi.user.init();
         await $mapi.db.init();
         await $mapi.event.init();
     },

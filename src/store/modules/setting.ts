@@ -2,13 +2,11 @@ import { defineStore } from "pinia";
 import store from "../index";
 import { AppConfig } from "../../config";
 import { computed } from "vue";
-import { cloneDeep } from "lodash-es";
 
 export const settingStore = defineStore("setting", {
     state() {
         return {
             version: AppConfig.version,
-            basic: cloneDeep(AppConfig.basic),
             isDarkMode: false,
             buildInfo: {
                 buildId: "",
@@ -83,9 +81,6 @@ export const settingStore = defineStore("setting", {
                 document.body.removeAttribute("data-theme");
                 document.documentElement.removeAttribute("data-theme");
             }
-        },
-        async initBasic(basic: object) {
-            this.basic = Object.assign(this.basic, basic);
         },
         async setConfig(key: string, value: any) {
             // console.log('setConfig', key, value)

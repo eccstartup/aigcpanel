@@ -11,7 +11,6 @@ export const AppConfig = {
     website: `${BASE_URL}`,
     websiteGithub: "https://github.com/modstart-lib/aigcpanel",
     websiteGitee: "https://gitee.com/modstart-lib/aigcpanel",
-    apiBaseUrl: `${BASE_URL}/api`,
     updaterUrl: `${BASE_URL}/app_manager/updater/open`,
     downloadUrl: `${BASE_URL}/app_manager/download`,
     feedbackUrl: `${BASE_URL}/feedback_ticket`,
@@ -22,7 +21,4 @@ export const AppConfig = {
     // with an http origin, and Electron opens external links for https only.
     marketUrl: "https://aigcpanel.com/zh/asset",
     serverUrl: `${BASE_URL}/aigcpanel/`,
-    basic: {
-        userEnable: false,
-    },
 };

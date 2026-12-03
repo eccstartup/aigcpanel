@@ -141,10 +141,7 @@ export default defineConfig(({command}) => {
                         "page/about.html",
                         "page/feedback.html",
                         "page/guide.html",
-                        "page/monitor.html",
-                        "page/payment.html",
                         "page/setup.html",
-                        "page/user.html",
                         "page/log.html",
                     ];
                     files.forEach(f => {
@@ -232,11 +229,8 @@ export default defineConfig(({command}) => {
                     main: path.resolve(__dirname, "index.html"),
                     about: path.resolve(__dirname, "page/about.html"),
                     feedback: path.resolve(__dirname, "page/feedback.html"),
-                    user: path.resolve(__dirname, "page/user.html"),
                     guide: path.resolve(__dirname, "page/guide.html"),
                     setup: path.resolve(__dirname, "page/setup.html"),
-                    payment: path.resolve(__dirname, "page/payment.html"),
-                    monitor: path.resolve(__dirname, "page/monitor.html"),
                     log: path.resolve(__dirname, "page/log.html"),
                 },
             },

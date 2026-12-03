@@ -11,7 +11,6 @@ import event from "./event/render";
 import ui from "./ui/render";
 import updater from "./updater/render";
 import statistics from "./statistics/render";
-import user from "./user/render";
 import misc from "./misc/render";
 
 import server from "./server/render";
@@ -33,7 +32,6 @@ export const MAPI = {
                 ui,
                 updater,
                 statistics,
-                user,
                 misc,
                 server,
                 httpserver,

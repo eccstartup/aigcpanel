@@ -42,28 +42,6 @@ const modelSettingDialog = ref<InstanceType<typeof ModelSettingDialog> | null>(
 const serverStore = useServerStore();
 const helpShow = ref(false);
 
-// 直播控制台跳转过来的上下文：只能提示、不能替用户决定加载哪个模型。
-// route query 是响应式的，用户从左侧导航重新进入 /server 时引导条会自然消失。
-const fromLive = computed(
-    () => Router.currentRoute.value.query.from === "live",
-);
-const liveGuideDismissed = ref(false);
-watch(fromLive, (v) => {
-    if (!v) {
-        liveGuideDismissed.value = false;
-    }
-});
-const liveModel = computed(() =>
-    serverStore.records.find((r) => (r.functions || []).includes("live")),
-);
-const showLiveGuide = computed(
-    () => fromLive.value && !liveGuideDismissed.value,
-);
-const goBackToLive = () => {
-    // 不带 tab，由 Live 页的 nav memory 恢复用户离开时的二级菜单
-    Router.push("/live").catch(() => {});
-};
-
 // 创作页模型下拉里点「去导入模型」跳过来的上下文。能力名与来源页都从
 // query 读取，来源页显式写进 query，因此不依赖浏览器历史（刷新后仍可用）。
 const fromSelector = computed(
@@ -169,17 +147,6 @@ const typeName = (type: string) => {
 
 onMounted(() => {
     testActionSet("page.ready", () => {});
-    // 直播控制台跳转引导（供 UI 测试断言）
-    testActionSet("Server.liveGuide", () => ({
-        fromLive: fromLive.value,
-        visible: showLiveGuide.value,
-        hasLiveModel: !!liveModel.value,
-        empty: serverStore.records.length === 0,
-    }));
-    testActionSet("Server.liveGuide.back", () => {
-        goBackToLive();
-        return { ok: true };
-    });
     // 创作页模型下拉跳转引导（供 UI 测试断言）
     testActionSet("Server.selectorGuide", () => ({
         fromSelector: fromSelector.value,
@@ -304,8 +271,6 @@ onMounted(() => {
 onUnmounted(() => {
     testActionUnset([
         "page.ready",
-        "Server.liveGuide",
-        "Server.liveGuide.back",
         "Server.selectorGuide",
         "Server.selectorGuide.back",
         "Server.selectorGuide.market",
@@ -337,51 +302,6 @@ onUnmounted(() => {
             <PageHeader title="AI模型" />
             <!-- 权重按需下载：待下载汇总（数量、合计体积、磁盘剩余）与「全部下载」 -->
             <ServerPrepareBatchBar />
-            <a-alert
-                v-if="showLiveGuide"
-                class="mb-4"
-                :type="liveModel ? 'success' : 'info'"
-                show-icon
-            >
-                <template #title>
-                    {{ $t("model.fromLiveTitle") }}
-                </template>
-                <div class="flex flex-wrap items-center gap-2">
-                    <div class="flex-grow min-w-0">
-                        {{
-                            liveModel
-                                ? $t("model.fromLiveReady", {
-                                      title: liveModel.title,
-                                  })
-                                : $t("model.fromLiveDesc", {
-                                      capability: $t("avatar.smartLive"),
-                                  })
-                        }}
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <a-button type="primary" @click="addDialog?.show()">
-                            <template #icon>
-                                <icon-plus />
-                            </template>
-                            {{ $t("model.fromLiveImport") }}
-                        </a-button>
-                        <a-button @click="goBackToLive()">
-                            {{ $t("model.fromLiveBack") }}
-                        </a-button>
-                        <a-tooltip :content="$t('common.close')">
-                            <a-button
-                                type="text"
-                                :aria-label="$t('common.close')"
-                                @click="liveGuideDismissed = true"
-                            >
-                                <template #icon>
-                                    <icon-close />
-                                </template>
-                            </a-button>
-                        </a-tooltip>
-                    </div>
-                </div>
-            </a-alert>
             <a-alert
                 v-if="showSelectorGuide"
                 class="mb-4 dark:[&_.arco-alert-content]:!text-gray-300 dark:[&_.arco-alert-title]:!text-gray-100"
@@ -501,11 +421,7 @@ onUnmounted(() => {
                     </div>
                     <div class="mt-5 text-center text-gray-400">
                         <div>
-                            {{
-                                fromLive
-                                    ? $t("model.fromLiveEmptyTitle")
-                                    : $t("empty.noModelAdd")
-                            }}
+                            {{ $t("empty.noModelAdd") }}
                         </div>
                     </div>
                     <div class="mt-5 text-center">

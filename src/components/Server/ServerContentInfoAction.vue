@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import ServerCloudDemoDialog from "./ServerCloudDemoDialog.vue";
+import ServerDemoDialog from "./ServerDemoDialog.vue";
 import SafeHtml from "../common/SafeHtml.vue";
 
-const demoDialog = ref<InstanceType<typeof ServerCloudDemoDialog> | null>(null);
+const demoDialog = ref<InstanceType<typeof ServerDemoDialog> | null>(null);
 
 const props = defineProps({
     config: {
@@ -64,5 +64,5 @@ const content = computed(() => {
         <icon-eye />
         {{ $t("common.viewEffect") }}
     </a-button>
-    <ServerCloudDemoDialog ref="demoDialog" />
+    <ServerDemoDialog ref="demoDialog" />
 </template>

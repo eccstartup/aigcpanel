@@ -3,11 +3,8 @@ import { nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { AppConfig } from "../config";
 import { t } from "../lang";
 import UpdaterButton from "../components/common/UpdaterButton.vue";
-import { useSettingStore } from "../store/modules/setting";
 import FeedbackTicketButton from "../components/common/FeedbackTicketButton.vue";
 import PageWebviewStatus from "../components/common/PageWebviewStatus.vue";
-
-const setting = useSettingStore();
 
 const status = ref<InstanceType<typeof PageWebviewStatus> | null>(null);
 const web = ref<any | null>(null);
@@ -29,7 +26,6 @@ onMounted(async () => {
                 `window.$mapi.app.setRenderAppEnv(${JSON.stringify(appEnv)})`,
             );
             // web.value.openDevTools()
-            window.$mapi.user.refresh();
             web.value.executeJavaScript(`
 document.addEventListener('click', (event) => {
     const target = event.target;
@@ -38,7 +34,7 @@ document.addEventListener('click', (event) => {
     if(url.startsWith('javascript:')) return;
     const urlPath = new URL(url).pathname;
     event.preventDefault();
-    window.$mapi.user.openWebUrl(url)
+    window.$mapi.app.openExternal(url)
 });
 `);
             status.value?.setStatus("success");

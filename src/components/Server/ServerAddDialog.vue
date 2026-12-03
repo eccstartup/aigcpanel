@@ -245,18 +245,10 @@ const parseLocalDir = async (configPath: string): Promise<boolean> => {
     }
 };
 
-const doSelectCloud = async () => {
-    let isPro = false;
-    
-    if (!isPro) {
-        Dialog.tipError(t("error.upgradeToProVersion"));
-    }
-};
 defineExpose({
     show,
     parseLocalDir,
     doSubmit,
-    doSelectCloud,
     resolveManual: () => {
         resolvePanel.value?.doRunManual("commands");
     },

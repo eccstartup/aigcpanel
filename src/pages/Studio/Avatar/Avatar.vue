@@ -11,7 +11,6 @@ import {
     VideoTemplateService,
 } from "../../../service/VideoTemplateService";
 import VideoInfo from "../../../apps/common/VideoInfo.vue";
-import VideoTemplateCloudDialog from "./components/VideoTemplateCloudDialog.vue";
 import VideoTemplateEditDialog from "./components/VideoTemplateEditDialog.vue";
 import VideoTemplateVoiceDialog from "./components/VideoTemplateVoiceDialog.vue";
 import { SoundVoiceService } from "../../../service/VoiceService";
@@ -22,7 +21,6 @@ import PageHeader from "../../../components/PageHeader.vue";
 import { testActionSet, testActionUnset } from "../../../utils/test";
 
 const editDialog = ref<InstanceType<typeof VideoTemplateEditDialog>>();
-const cloudDialog = ref<InstanceType<typeof VideoTemplateCloudDialog>>();
 const voiceDialog = ref<InstanceType<typeof VideoTemplateVoiceDialog>>();
 const records = ref<VideoTemplateRecord[]>([]);
 const loading = ref(true);
@@ -102,12 +100,6 @@ const onUpdate = async () => {
             @refresh="doRefresh"
         >
             <template #actions>
-                <a-button @click="cloudDialog?.show()">
-                    <template #icon>
-                        <i-mdi-cloud-download />
-                    </template>
-                    {{ $t("model.cloudAvatar") }}
-                </a-button>
                 <a-button @click="editDialog?.add()">
                     <template #icon>
                         <i-mdi-plus />
@@ -207,5 +199,4 @@ const onUpdate = async () => {
     </div>
     <VideoTemplateEditDialog @update="onUpdate" ref="editDialog" />
     <VideoTemplateVoiceDialog @update="onUpdate" ref="voiceDialog" />
-    <VideoTemplateCloudDialog @update="onUpdate" ref="cloudDialog" />
 </template>

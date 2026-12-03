@@ -1,24 +1,18 @@
 import { Events } from "../mapi/event/main";
 import { AppEnv, AppRuntime } from "../mapi/env";
-import { PageUser } from "./user";
 import { BrowserWindow, shell } from "electron";
 import { rendererLoadPath } from "../lib/env-main";
 import { PageGuide } from "./guide";
 import { PageSetup } from "./setup";
 import { DevToolsManager } from "../lib/devtools";
 import { PageFeedback } from "./feedback";
-import { PagePayment } from "./payment";
-import { PageMonitor } from "./monitor";
 import { PageLog } from "./log";
 import { PageComfyUIView } from "./comfyui-view";
 
 const Pages = {
-    user: PageUser,
     guide: PageGuide,
     setup: PageSetup,
-    payment: PagePayment,
     feedback: PageFeedback,
-    monitor: PageMonitor,
     log: PageLog,
     "comfyui-view": PageComfyUIView,
 };
