@@ -1,17 +1,22 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useServerStore } from "../../store/modules/server";
-import { EnumServerStatus } from "../../types/Server";
+import { EnumServerStatus, EnumServerType } from "../../types/Server";
 
 import { Dialog } from "../../lib/dialog";
 import { mapError } from "../../lib/error";
+import { goAddApiProvider } from "../../lib/server-entry";
 
 const serverStore = useServerStore();
 
 const select = ref<any>(null);
 // 权重未就绪的模型在下拉中置灰且不可选中
 const availability = (server: any) => serverStore.serverAvailability(server);
+const isApi = (server: any) => server.type === EnumServerType.API;
 const dotClass = (server: any) => {
+    if (isApi(server)) {
+        return availability(server).available ? "bg-green-500" : "bg-gray-400";
+    }
     if (!availability(server).available) {
         return "bg-gray-400";
     }
@@ -40,6 +45,14 @@ const recordsFilter = computed(() => {
         s.functions.includes(props.functionName),
     );
 });
+// 本地模型与云厂商分组展示：API 记录没有版本/权重，也不参与置灰逻辑
+const localRecords = computed(() =>
+    recordsFilter.value.filter((s) => !isApi(s)),
+);
+const apiRecords = computed(() => recordsFilter.value.filter((s) => isApi(s)));
+// 选项内容是自定义布局，显式给 label，选中后输入框才会显示名称
+const localLabel = (server: any) => `${server.title} v${server.version}`;
+const apiLabel = (server: any) => `${server.title} · API`;
 
 const valueAutoStart = computed(() => {
     const server = serverStore.records.find(
@@ -66,17 +79,14 @@ const emit = defineEmits({
     update: (config: any) => true,
     needModel: () => true,
 });
-// The dropdown is the only place the user looks for a model, so an empty list
-// must offer a way out instead of ending at a disabled row. Weights that are
-// not ready count as unusable too: those models can be seen but not selected.
 const popupVisible = ref(false);
-const availableLocalCount = computed(
-    () => recordsFilter.value.filter((s) => availability(s).available).length,
-);
-const showModelEntry = computed(() => availableLocalCount.value === 0);
 const doNeedModel = () => {
     popupVisible.value = false;
     emit("needModel");
+};
+const doAddApiProvider = () => {
+    popupVisible.value = false;
+    goAddApiProvider(props.functionName);
 };
 watch(
     () => select.value?.modelValue,
@@ -111,9 +121,10 @@ watch(
     >
         <a-optgroup :label="$t('model.localModel')">
             <a-option
-                v-for="server in recordsFilter"
+                v-for="server in localRecords"
                 :key="server.key"
                 :value="server.key"
+                :label="localLabel(server)"
                 :disabled="!availability(server).available"
             >
                 <div
@@ -142,13 +153,50 @@ watch(
                     </div>
                 </div>
             </a-option>
-            <a-option v-if="recordsFilter.length === 0" disabled>
+            <a-option v-if="localRecords.length === 0" disabled>
                 <div class="text-xs py-2">
-                    {{ $t("empty.noLocalModel") }}
+                    {{ $t("apiProvider.selectorNoLocal") }}
                 </div>
             </a-option>
         </a-optgroup>
-        <template v-if="showModelEntry" #footer>
+        <a-optgroup
+            v-if="apiRecords.length > 0"
+            :label="$t('apiProvider.filterApi')"
+        >
+            <a-option
+                v-for="server in apiRecords"
+                :key="server.key"
+                :value="server.key"
+                :label="apiLabel(server)"
+                :disabled="!availability(server).available"
+            >
+                <div
+                    class="flex items-center py-2 flex-nowrap truncate no-wrap"
+                >
+                    <div
+                        class="w-2 h-2 rounded-full mr-1 flex-shrink-0"
+                        :class="dotClass(server)"
+                    ></div>
+                    <div class="text-xs flex-grow truncate">
+                        {{ server.title }}
+                        <a-tag
+                            size="small"
+                            color="purple"
+                            class="ml-1 rounded-lg"
+                        >
+                            API
+                        </a-tag>
+                    </div>
+                    <div
+                        v-if="!availability(server).available"
+                        class="text-xs text-gray-400 ml-2 flex-shrink-0"
+                    >
+                        {{ availability(server).reason }}
+                    </div>
+                </div>
+            </a-option>
+        </a-optgroup>
+        <template #footer>
             <div class="py-1">
                 <a-button
                     type="text"
@@ -159,7 +207,18 @@ watch(
                     <template #icon>
                         <icon-plus />
                     </template>
-                    {{ $t("model.selectorEntry") }}
+                    {{ $t("apiProvider.selectorImport") }}
+                </a-button>
+                <a-button
+                    type="text"
+                    long
+                    class="!h-9 !justify-start !px-3 !text-sm !text-[var(--color-primary)]"
+                    @click="doAddApiProvider"
+                >
+                    <template #icon>
+                        <icon-cloud />
+                    </template>
+                    {{ $t("apiProvider.selectorAdd") }}
                 </a-button>
             </div>
         </template>

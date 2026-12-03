@@ -536,7 +536,55 @@ type DefsMapi = {
         deletes: (serverInfo: ServerInfo) => Promise<void>;
         ping: (serverInfo: ServerInfo) => Promise<boolean>;
         config: (serverInfo: ServerInfo) => Promise<any>;
-        apiVoiceTest: (config: any, text: string) => Promise<any>;
+        apiProviderList: () => Promise<{
+            code: number;
+            msg: string;
+            data?: ApiProviderManifestView[];
+        }>;
+        apiProviderFunctions: (
+            providerId: string,
+            config: any,
+        ) => Promise<{
+            code: number;
+            msg: string;
+            data?: { [fn: string]: any };
+        }>;
+        apiProviderTest: (
+            providerId: string,
+            config: any,
+            secrets: Record<string, string>,
+            serverId?: string,
+        ) => Promise<{
+            code: number;
+            msg: string;
+            data?: ApiTestResultView;
+        }>;
+        apiProviderVoices: (
+            providerId: string,
+            config: any,
+            secrets: Record<string, string>,
+            serverId?: string,
+        ) => Promise<{
+            code: number;
+            msg: string;
+            data?: ApiVoiceOptionView[];
+        }>;
+        apiSecretStatus: (
+            serverId: string,
+            fields: string[],
+        ) => Promise<{
+            code: number;
+            msg: string;
+            data?: ApiSecretStatusView;
+        }>;
+        apiSecretSave: (
+            serverId: string,
+            secrets: Record<string, string>,
+        ) => Promise<{ code: number; msg: string; data?: any }>;
+        apiSecretDelete: (
+            serverId: string,
+            fields?: string[],
+        ) => Promise<{ code: number; msg: string }>;
         callFunction: (
             serverInfo: ServerInfo,
             method: string,

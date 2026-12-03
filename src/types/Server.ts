@@ -17,6 +17,21 @@ export enum EnumServerType {
     API = "api",
 }
 
+export type ApiVoiceOption = {
+    value: string;
+    label: string;
+};
+
+// 云端 API 模型的非敏感配置（密钥不在此处）
+export type ApiServerConfig = {
+    provider?: string;
+    baseUrl?: string;
+    model?: string;
+    region?: string;
+    voices?: ApiVoiceOption[];
+    [key: string]: any;
+};
+
 export type ServerRecord = {
     key: string;
     name: string;
@@ -42,8 +57,9 @@ export type ServerRecord = {
     };
     cloudConfig?: any;
     remoteConfig?: any; // Remote model config: { url: string, name: string, version: string, ... }
-    // 云厂商 API 模型配置：{ provider: "volcengine" | "aliyun", ...credentials }
-    apiConfig?: any;
+    // 云厂商 API 配置：只存非敏感字段（provider / baseUrl / model / voices 等），
+    // API Key 等密钥按 serverId 加密保存在主进程 userData/api-secrets.json，永不回传渲染层。
+    apiConfig?: ApiServerConfig;
     status?: any;
     runtime?: ServerRuntime | any;
     config?: {

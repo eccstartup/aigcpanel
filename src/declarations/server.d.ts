@@ -23,3 +23,51 @@ declare type ServerCallFunctionResult = {
     msg: string;
     data: ServerCallFunctionResultData;
 };
+
+declare type ApiProviderFieldView = {
+    name: string;
+    title: string;
+    type: "input" | "password" | "select" | "switch" | "inputNumber";
+    secret?: boolean;
+    required?: boolean;
+    defaultValue?: string | number | boolean;
+    placeholder?: string;
+    help?: string;
+    options?: { value: string | number; label: string }[];
+    advanced?: boolean;
+};
+
+declare type ApiProviderCapabilityView = {
+    function: string;
+    title: string;
+};
+
+declare type ApiProviderManifestView = {
+    id: string;
+    title: string;
+    description: string;
+    group: "cn" | "global" | "dev";
+    docsUrl: string;
+    accent?: string;
+    fields: ApiProviderFieldView[];
+    capabilities: ApiProviderCapabilityView[];
+    devOnly?: boolean;
+};
+
+declare type ApiTestResultView = {
+    ok: boolean;
+    verified: boolean;
+    message: string;
+    latency?: number;
+    sampleUrl?: string;
+};
+
+declare type ApiVoiceOptionView = {
+    value: string;
+    label: string;
+};
+
+declare type ApiSecretStatusView = {
+    status: Record<string, boolean>;
+    secure: boolean;
+};

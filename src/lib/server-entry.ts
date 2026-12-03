@@ -28,3 +28,14 @@ export const goImportModel = (func: string) => {
         query: { from: "selector", func, back, src },
     }).catch(() => {});
 };
+
+// 从模型下拉直接去接入云厂商：`api=1` 让 AI 模型页自动打开厂商画廊，
+// 其余参数与本地导入一致，保留来源页与所需能力。
+export const goAddApiProvider = (func: string) => {
+    const back = Router.currentRoute.value.fullPath;
+    const src = sourceLabels[func]?.() || "";
+    Router.push({
+        path: "/server",
+        query: { api: "1", from: "selector", func, back, src },
+    }).catch(() => {});
+};

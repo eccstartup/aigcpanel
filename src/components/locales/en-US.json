@@ -184,16 +184,5 @@
     "cli.winCommentViewVersion": ":: View version",
     "cli.winCommentListModels": ":: List installed services",
     "cli.winCommentCallFunction": ":: Call service function (example: TTS)",
-    "model.addApiVoice": "Add Cloud Voice Model",
-    "model.apiVoiceProvider": "Provider",
-    "model.apiVoiceTest": "Preview",
-    "model.apiVoiceTestText": "Preview Text",
-    "model.apiVoiceTestSuccess": "Preview generated",
-    "model.apiVoiceSaveSuccess": "Cloud voice model added",
-    "model.apiVoiceDocs": "View API key documentation",
-    "model.apiVoiceApiUrl": "API endpoint URL",
-    "model.apiVoiceApiUrlTip": "Leave empty to use the default; change it for another region or a proxy",
-    "model.apiVoiceRequired": "Please fill in {title}",
-    "model.otherModel": "Other Models",
-    "model.apiVoiceCheckFailed": "API check failed: {msg}"
+    "model.otherModel": "Other Models"
 }

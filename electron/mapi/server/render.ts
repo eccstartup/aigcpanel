@@ -73,8 +73,61 @@ const config = async (serverInfo: ServerInfo) => {
     return ipcRenderer.invoke("server:config", serverInfo);
 };
 
-const apiVoiceTest = async (config: any, text: string) => {
-    return ipcRenderer.invoke("server:apiVoiceTest", config, text);
+const apiProviderList = async () => {
+    return ipcRenderer.invoke("server:apiProviderList");
+};
+
+const apiProviderFunctions = async (providerId: string, config: any) => {
+    return ipcRenderer.invoke(
+        "server:apiProviderFunctions",
+        providerId,
+        config,
+    );
+};
+
+const apiProviderTest = async (
+    providerId: string,
+    config: any,
+    secrets: Record<string, string>,
+    serverId?: string,
+) => {
+    return ipcRenderer.invoke(
+        "server:apiProviderTest",
+        providerId,
+        config,
+        secrets,
+        serverId,
+    );
+};
+
+const apiProviderVoices = async (
+    providerId: string,
+    config: any,
+    secrets: Record<string, string>,
+    serverId?: string,
+) => {
+    return ipcRenderer.invoke(
+        "server:apiProviderVoices",
+        providerId,
+        config,
+        secrets,
+        serverId,
+    );
+};
+
+const apiSecretStatus = async (serverId: string, fields: string[]) => {
+    return ipcRenderer.invoke("server:apiSecretStatus", serverId, fields);
+};
+
+const apiSecretSave = async (
+    serverId: string,
+    secrets: Record<string, string>,
+) => {
+    return ipcRenderer.invoke("server:apiSecretSave", serverId, secrets);
+};
+
+const apiSecretDelete = async (serverId: string, fields?: string[]) => {
+    return ipcRenderer.invoke("server:apiSecretDelete", serverId, fields);
 };
 
 const callFunction = async (
@@ -133,7 +186,13 @@ export default {
     revokeOfflineAuth,
     deletes,
     config,
-    apiVoiceTest,
+    apiProviderList,
+    apiProviderFunctions,
+    apiProviderTest,
+    apiProviderVoices,
+    apiSecretStatus,
+    apiSecretSave,
+    apiSecretDelete,
     callFunction,
     callFunctionWithException,
 };

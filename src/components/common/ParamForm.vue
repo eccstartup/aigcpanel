@@ -47,6 +47,10 @@ type FieldBasicType = {
     // file 类型：允许选择的文件扩展名（如 ["png","jpg"]），空数组不限
     extensions?: string[];
     opt?: ("randomValue" | "seed")[];
+    // 下拉搜索/自定义值（云厂商音色列表可能很长，也允许手填音色 ID）
+    filterable?: boolean;
+    allowCreate?: boolean;
+    allowClear?: boolean;
     // 文本/下拉/数值/滑块的快捷示例：title 是标签，value 是点击后填入的值
     examples?: Array<string | { title?: string; value?: string | number }>;
 };
@@ -331,6 +335,9 @@ defineExpose({
                     size="small"
                     style="width: 100%"
                     :disabled="props.disabled"
+                    :filterable="item.filterable"
+                    :allow-create="item.allowCreate"
+                    :allow-clear="item.allowClear"
                     v-model="item.value"
                 >
                     <a-option

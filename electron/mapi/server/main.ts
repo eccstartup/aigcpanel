@@ -3,7 +3,26 @@ import { ipcMain } from "electron";
 import { Log } from "../log/main";
 import { mapError } from "./error";
 import { AigcServer } from "../../aigcserver";
-import { voiceApiTest, maskVoiceApiConfig } from "../../aigcserver/VoiceApi";
+import {
+    buildFunctions,
+    getProviderDefinitionOrThrow,
+    listManifests,
+    resolveConfig,
+} from "../../aigcserver/providerapi/registry";
+import type {
+    ApiCallContext,
+    ApiProviderDefinition,
+} from "../../aigcserver/providerapi/types";
+import { Secrets } from "../../aigcserver/providerapi/secrets";
+import { Assets } from "../../aigcserver/providerapi/assets";
+import { Media } from "../../aigcserver/providerapi/media";
+import { structuralTest } from "../../aigcserver/providerapi/providers/common";
+import {
+    isAbortError,
+    maskObject,
+    randomId,
+    truncate,
+} from "../../aigcserver/providerapi/util";
 import { SendType, ServerContext, ServerInfo } from "./type";
 import { Files } from "../file/main";
 import { getGpuInfo } from "../../lib/env-main";
@@ -171,6 +190,61 @@ const getModule = async (
         logFile: serverInfo.logFile || previous?.logFile || "",
     };
     return module;
+};
+
+/**
+ * 合并已保存密钥与本次从渲染层传入的新值（编辑时留空的字段不覆盖）。
+ */
+const mergeApiSecrets = async (
+    serverId: any,
+    secrets: any,
+): Promise<Record<string, string>> => {
+    const saved = serverId ? await Secrets.get(String(serverId)) : {};
+    const incoming: Record<string, string> = {};
+    if (secrets && typeof secrets === "object") {
+        for (const key of Object.keys(secrets)) {
+            const value = secrets[key];
+            if (value !== undefined && value !== null && String(value) !== "") {
+                incoming[key] = String(value);
+            }
+        }
+    }
+    return { ...saved, ...incoming };
+};
+
+const apiProviderError = (e: any): string => {
+    if (isAbortError(e)) {
+        return "Aborted";
+    }
+    return truncate(e?.message || String(e), 500);
+};
+
+const apiTestContext = (
+    provider: ApiProviderDefinition,
+    config: any,
+    secrets: Record<string, string>,
+): ApiCallContext => {
+    return {
+        serverId: "",
+        taskId: randomId(),
+        providerId: provider.id,
+        signal: new AbortController().signal,
+        config: resolveConfig(provider, config || {}),
+        secrets,
+        media: Media,
+        assets: Assets,
+        log: (event: string, data?: any) => {
+            Log.info(
+                event,
+                maskObject({
+                    provider: provider.id,
+                    ...(data && typeof data === "object"
+                        ? data
+                        : { detail: data }),
+                }),
+            );
+        },
+    };
 };
 
 ipcMain.handle("server:isSupport", async (event, serverInfo: ServerInfo) => {
@@ -413,31 +487,204 @@ ipcMain.handle(
 );
 
 ipcMain.handle("server:deletes", async (event, serverInfo: ServerInfo) => {
-    if (serverModule[serverInfo.localPath]) {
+    const serverId = String(serverInfo?.localPath || "");
+    const module = serverModule[serverInfo.localPath];
+    if (module) {
+        // 先中止正在进行的厂商请求，再丢弃模块，避免任务完成后再写结果。
+        try {
+            if (typeof module.cancel === "function") {
+                await module.cancel();
+            }
+        } catch (e) {
+            // ignore
+        }
         delete serverModule[serverInfo.localPath];
+    }
+    if (serverInfo?.type === EnumServerType.API) {
+        // 密钥与厂商侧资源（克隆音色、asset_id）跟着模型记录一起删除。
+        try {
+            await Secrets.deleteByServer(serverId);
+        } catch (e) {
+            Log.error("mapi.server.deletes.secrets", e);
+        }
+        try {
+            await Assets.deleteByServer(serverId);
+        } catch (e) {
+            Log.error("mapi.server.deletes.assets", e);
+        }
     }
     return true;
 });
 
+ipcMain.handle("server:apiProviderList", async () => {
+    try {
+        return { code: 0, msg: "ok", data: listManifests() };
+    } catch (e) {
+        Log.error("mapi.server.apiProviderList.error", e);
+        return { code: -1, msg: apiProviderError(e) };
+    }
+});
+
 ipcMain.handle(
-    "server:apiVoiceTest",
-    async (event, config: any, text: string) => {
-        // 试听校验发生在模型落库之前，没有 server 记录也没有本地模型日志，
-        // 必须在主进程日志里留下厂商请求/响应信息，否则用户上报时无从排查。
+    "server:apiProviderFunctions",
+    async (event, providerId: string, config: any) => {
         try {
-            const url = await voiceApiTest(
-                config,
-                text || "你好，这是一段语音试听。",
+            const provider = getProviderDefinitionOrThrow(
+                String(providerId || ""),
             );
-            return { code: 0, msg: "ok", data: { url } };
+            return {
+                code: 0,
+                msg: "ok",
+                data: buildFunctions(provider, config || {}),
+            };
+        } catch (e) {
+            Log.error("mapi.server.apiProviderFunctions.error", e);
+            return { code: -1, msg: apiProviderError(e) };
+        }
+    },
+);
+
+ipcMain.handle(
+    "server:apiProviderTest",
+    async (
+        event,
+        providerId: string,
+        config: any,
+        secrets: any,
+        serverId?: string,
+    ) => {
+        const startedAt = Date.now();
+        try {
+            const provider = getProviderDefinitionOrThrow(
+                String(providerId || ""),
+            );
+            const merged = await mergeApiSecrets(serverId, secrets);
+            const ctx = apiTestContext(provider, config, merged);
+            const capability = provider.capabilities.find(
+                (item) => typeof item.test === "function",
+            );
+            const result = capability?.test
+                ? await capability.test(ctx)
+                : await structuralTest(ctx);
+            Log.info("mapi.server.apiProviderTest.done", {
+                provider: provider.id,
+                verified: result?.verified,
+                ok: result?.ok,
+                duration: Date.now() - startedAt,
+            });
+            return {
+                code: 0,
+                msg: "ok",
+                data: {
+                    ...result,
+                    latency:
+                        result?.latency === undefined
+                            ? Date.now() - startedAt
+                            : result.latency,
+                },
+            };
         } catch (e: any) {
-            const msg = (e && e.message) || String(e);
-            Log.error("mapi.server.apiVoiceTest.error", {
-                config: maskVoiceApiConfig(config),
-                text,
+            const msg = apiProviderError(e);
+            Log.error("mapi.server.apiProviderTest.error", {
+                provider: providerId,
+                error: msg,
+                duration: Date.now() - startedAt,
+            });
+            return { code: -1, msg };
+        }
+    },
+);
+
+ipcMain.handle(
+    "server:apiProviderVoices",
+    async (
+        event,
+        providerId: string,
+        config: any,
+        secrets: any,
+        serverId?: string,
+    ) => {
+        try {
+            const provider = getProviderDefinitionOrThrow(
+                String(providerId || ""),
+            );
+            const capability = provider.capabilities.find(
+                (item) => typeof item.voices === "function",
+            );
+            if (!capability?.voices) {
+                return { code: 0, msg: "ok", data: [] };
+            }
+            const merged = await mergeApiSecrets(serverId, secrets);
+            const ctx = apiTestContext(provider, config, merged);
+            const list = await capability.voices(ctx);
+            return { code: 0, msg: "ok", data: list };
+        } catch (e: any) {
+            const msg = apiProviderError(e);
+            Log.error("mapi.server.apiProviderVoices.error", {
+                provider: providerId,
                 error: msg,
             });
             return { code: -1, msg };
+        }
+    },
+);
+
+ipcMain.handle(
+    "server:apiSecretStatus",
+    async (event, serverId: string, fields: string[]) => {
+        try {
+            const status = await Secrets.status(
+                String(serverId || ""),
+                fields || [],
+            );
+            return {
+                code: 0,
+                msg: "ok",
+                data: {
+                    status,
+                    secure: Secrets.isSecure(),
+                },
+            };
+        } catch (e) {
+            return { code: -1, msg: apiProviderError(e) };
+        }
+    },
+);
+
+ipcMain.handle(
+    "server:apiSecretSave",
+    async (event, serverId: string, secrets: any) => {
+        try {
+            const id = String(serverId || "");
+            if (!id) {
+                return { code: -1, msg: "MissingServerId" };
+            }
+            const result = await Secrets.set(id, secrets || {});
+            return { code: 0, msg: "ok", data: result };
+        } catch (e) {
+            Log.error("mapi.server.apiSecretSave.error", e);
+            return { code: -1, msg: apiProviderError(e) };
+        }
+    },
+);
+
+ipcMain.handle(
+    "server:apiSecretDelete",
+    async (event, serverId: string, fields?: string[]) => {
+        try {
+            const id = String(serverId || "");
+            if (!id) {
+                return { code: -1, msg: "MissingServerId" };
+            }
+            if (fields && fields.length) {
+                await Secrets.remove(id, fields);
+            } else {
+                await Secrets.deleteByServer(id);
+            }
+            return { code: 0, msg: "ok" };
+        } catch (e) {
+            Log.error("mapi.server.apiSecretDelete.error", e);
+            return { code: -1, msg: apiProviderError(e) };
         }
     },
 );

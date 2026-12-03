@@ -17,6 +17,8 @@ import {
 } from "../utils";
 import ServerApi from "../../server/api";
 import { ServerMain } from "../../server/main";
+import { Secrets } from "../../../aigcserver/providerapi/secrets";
+import { Assets } from "../../../aigcserver/providerapi/assets";
 
 const router = Router();
 
@@ -124,17 +126,24 @@ const getInstalledServers = async () => {
             ) {
                 funcNames = [...funcNames, "comfyui"];
             }
-            return {
+            const item: any = {
                 id: `${r.name}|${r.version}`,
                 name: r.name,
                 version: r.version,
                 title: r.title || r.name,
+                type: r.type || "localDir",
                 functions: funcNames.map((funcName: string) => ({
                     name: funcName,
                     args: functionArgsMap[funcName] || [],
                     param: r.config?.functions?.[funcName]?.param || [],
                 })),
             };
+            // 云厂商记录附带非敏感配置（provider/models/voices），便于 CLI 与
+            // 第三方客户端了解账号与能力；密钥不落记录，因此可安全返回。
+            if (r.type === "api") {
+                item.apiConfig = r.apiConfig || r.config?.apiConfig || {};
+            }
+            return item;
         });
 };
 
@@ -171,18 +180,29 @@ const resolveServerRecord = async (serverKey: string) => {
 };
 
 /**
- * 由 server record 构造主进程 ServerInfo（HTTP 路由触发 prepare 时使用）。
+ * 由 server record 构造主进程 ServerInfo（HTTP 路由触发 prepare / 调用时使用）。
+ *
+ * 云厂商 API 记录把非敏感的 apiConfig 存在记录顶层（渲染层 serverStore
+ * 序列化时会塞进 config.apiConfig），这里统一合并，保证主进程能据此解析
+ * provider 与模型参数。密钥不在记录里，所以合并没有泄漏风险。
  */
-const buildServerInfo = (record: any) => ({
-    name: record.name,
-    version: record.version,
-    type: record.type || "localDir",
-    localPath: record.localPath || "",
-    setting: record.setting || {},
-    logFile: "",
-    eventChannelName: "",
-    config: record.config || {},
-});
+const buildServerInfo = (record: any) => {
+    const config = record.config || {};
+    const apiConfig = record.apiConfig || config.apiConfig || {};
+    return {
+        name: record.name,
+        version: record.version,
+        type: record.type || "localDir",
+        localPath: record.localPath || "",
+        setting: record.setting || {},
+        logFile: "",
+        eventChannelName: "",
+        config:
+            apiConfig && Object.keys(apiConfig).length
+                ? { ...config, apiConfig }
+                : config,
+    };
+};
 
 const buildModelConfig = (
     funcName: string,
@@ -722,7 +742,7 @@ router.post(
             });
             return;
         }
-        
+
         // 读取 workflows/*/meta.json
         const wfRoot = path.join(serverRecord.localPath, "workflows");
         const workflows: any[] = [];
@@ -765,7 +785,6 @@ router.post(
         sendJson(res, 200, {
             code: 0,
             data: {
-                
                 workflows,
             },
         });
@@ -935,6 +954,28 @@ router.post(
                 } as any);
             } catch (e) {
                 Log.error("httpserver.serverRemove.stop.error", String(e));
+            }
+            // 云厂商 API 记录：同步清理本机保存的密钥与上传资产缓存
+            if (removed.type === "api") {
+                const serverId = String(removed.localPath || removed.key || "");
+                if (serverId) {
+                    try {
+                        await Secrets.deleteByServer(serverId);
+                    } catch (e) {
+                        Log.error(
+                            "httpserver.serverRemove.secrets.error",
+                            String(e),
+                        );
+                    }
+                    try {
+                        await Assets.deleteByServer(serverId);
+                    } catch (e) {
+                        Log.error(
+                            "httpserver.serverRemove.assets.error",
+                            String(e),
+                        );
+                    }
+                }
             }
         }
         await StorageMain.set("server", "records", next);

@@ -10,6 +10,7 @@ import ServerActionSetting from "../components/Server/ServerActionSetting.vue";
 import ServerActionStartStop from "../components/Server/ServerActionStartStop.vue";
 import ServerActionComfyUIView from "../components/Server/ServerActionComfyUIView.vue";
 import ServerAddDialog from "../components/Server/ServerAddDialog.vue";
+import ServerApiProviderDialog from "../components/Server/ServerApiProviderDialog.vue";
 import ServerStartTime from "../components/Server/ServerStartTime.vue";
 import ServerStatus from "../components/Server/ServerStatus.vue";
 import { AppConfig } from "../config";
@@ -22,7 +23,7 @@ import {
 import ModelSettingDialog from "../module/Model/ModelSettingDialog.vue";
 import Router from "../router";
 import { useServerStore } from "../store/modules/server";
-import { EnumServerType } from "../types/Server";
+import { EnumServerType, ServerRecord } from "../types/Server";
 
 import ServerRemoteAddDialog from "../components/Server/ServerRemoteAddDialog.vue";
 
@@ -30,17 +31,34 @@ import ListerTop from "../components/common/ListerTop.vue";
 import PageHeader from "../components/PageHeader.vue";
 import { testActionSet, testActionUnset } from "../utils/test";
 
-
 const addDialog = ref<InstanceType<typeof ServerAddDialog> | null>(null);
 const remoteAddDialog = ref<InstanceType<typeof ServerRemoteAddDialog> | null>(
     null,
 );
+const apiProviderDialog = ref<InstanceType<
+    typeof ServerApiProviderDialog
+> | null>(null);
 
 const modelSettingDialog = ref<InstanceType<typeof ModelSettingDialog> | null>(
     null,
 );
 const serverStore = useServerStore();
 const helpShow = ref(false);
+// 列表筛选：全部 / 本地 / 云厂商 API
+const typeFilter = ref<"all" | "local" | "api">("all");
+const recordsShown = computed(() => {
+    if (typeFilter.value === "all") {
+        return serverStore.records;
+    }
+    if (typeFilter.value === "api") {
+        return serverStore.records.filter(
+            (record) => record.type === EnumServerType.API,
+        );
+    }
+    return serverStore.records.filter(
+        (record) => record.type !== EnumServerType.API,
+    );
+});
 
 // 创作页模型下拉里点「去导入模型」跳过来的上下文。能力名与来源页都从
 // query 读取，来源页显式写进 query，因此不依赖浏览器历史（刷新后仍可用）。
@@ -142,11 +160,60 @@ const typeName = (type: string) => {
         return t("model.cloudModel");
     } else if (EnumServerType.REMOTE === type) {
         return t("model.remoteModel");
+    } else if (EnumServerType.API === type) {
+        return t("apiProvider.typeApi");
     }
+};
+
+// API 记录的版本号没有意义，改为展示厂商名（如「可灵 Kling」）
+const apiProviderName = (record: ServerRecord) => {
+    const provider = record.apiConfig?.provider;
+    if (!provider) {
+        return "";
+    }
+    return t(`apiProvider.${provider}.title`);
+};
+
+const openApiProvider = (func?: string) => {
+    apiProviderDialog.value?.show({ func });
+};
+
+const openApiEdit = (record: ServerRecord) => {
+    apiProviderDialog.value?.show({ record });
+};
+
+// 从模型下拉/空状态带 ?api=1 跳转时直接打开厂商画廊，并预筛当前需要的模型能力
+const maybeOpenApiFromQuery = () => {
+    const query = Router.currentRoute.value.query;
+    if (query.api !== "1") {
+        return;
+    }
+    apiProviderDialog.value?.show({ func: selectorFunc.value });
+    const rest = { ...query };
+    delete rest.api;
+    Router.replace({ path: "/server", query: rest }).catch(() => {});
 };
 
 onMounted(() => {
     testActionSet("page.ready", () => {});
+    // 云厂商接入对话框（供 UI 测试与外部调用）
+    testActionSet("Server.apiProvider.show", (params: any) => {
+        apiProviderDialog.value?.show({
+            func: params?.func,
+            providerId: params?.providerId,
+        });
+        return { ok: true };
+    });
+    testActionSet("Server.apiProvider.edit", (params: any) => {
+        const record = serverStore.records.find(
+            (one) => one.key === params?.key,
+        );
+        if (!record) {
+            throw new Error("api provider not found");
+        }
+        apiProviderDialog.value?.show({ record });
+        return { ok: true };
+    });
     // 创作页模型下拉跳转引导（供 UI 测试断言）
     testActionSet("Server.selectorGuide", () => ({
         fromSelector: fromSelector.value,
@@ -195,6 +262,7 @@ onMounted(() => {
             type: r.type,
             status: r.status,
             configType: r.config?.type,
+            apiProvider: r.apiConfig?.provider || "",
             localPath: r.localPath,
             // spread 为普通数组，避免响应式代理数组经 CDP 序列化后变成对象
             functions: [...(r.functions || [])],
@@ -265,7 +333,7 @@ onMounted(() => {
         await serverStore.startPendingPrepare();
         return { ok: true };
     });
-    
+    maybeOpenApiFromQuery();
 });
 
 onUnmounted(() => {
@@ -283,6 +351,8 @@ onUnmounted(() => {
         "Server.prepare.confirm",
         "Server.prepare.later",
         "Server.prepare.downloadAll",
+        "Server.apiProvider.show",
+        "Server.apiProvider.edit",
         "Server.addLocal.show",
         "Server.addLocal.fill",
         "Server.addLocal.resolve",
@@ -290,7 +360,6 @@ onUnmounted(() => {
         "Server.list",
         "Server.clearAllForTest",
     ]);
-    
 });
 </script>
 
@@ -341,7 +410,17 @@ onUnmounted(() => {
                         class="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center"
                     >
                         <a-button
-                            :type="selectorModel ? 'secondary' : 'primary'"
+                            :type="selectorModel ? 'outline' : 'primary'"
+                            class="w-full sm:w-auto"
+                            @click="openApiProvider(selectorFunc)"
+                        >
+                            <template #icon>
+                                <icon-cloud />
+                            </template>
+                            {{ $t("apiProvider.entry") }}
+                        </a-button>
+                        <a-button
+                            :type="selectorModel ? 'secondary' : 'outline'"
                             class="w-full sm:w-auto"
                             @click="addDialog?.show()"
                         >
@@ -377,6 +456,15 @@ onUnmounted(() => {
             >
                 <template #actions>
                     <a-button
+                        type="primary"
+                        @click="openApiProvider(selectorFunc)"
+                    >
+                        <template #icon>
+                            <icon-cloud />
+                        </template>
+                        {{ $t("apiProvider.entry") }}
+                    </a-button>
+                    <a-button
                         v-if="serverStore.records.length > 0"
                         @click="addDialog?.show()"
                     >
@@ -385,7 +473,7 @@ onUnmounted(() => {
                         </template>
                         {{ $t("model.addLocal") }}
                     </a-button>
-                    
+
                     <a-dropdown trigger="click">
                         <a-button>
                             <template #icon>
@@ -400,7 +488,6 @@ onUnmounted(() => {
                                 </template>
                                 {{ $t("model.remoteModel") }}
                             </a-doption>
-                            
                         </template>
                     </a-dropdown>
                     <a-button @click="modelSettingDialog?.show()">
@@ -411,6 +498,26 @@ onUnmounted(() => {
                     </a-button>
                 </template>
             </ListerTop>
+            <div
+                v-if="serverStore.records.length"
+                class="mb-3 flex items-center gap-2"
+            >
+                <a-radio-group v-model="typeFilter" type="button" size="small">
+                    <a-radio value="all">
+                        {{ $t("apiProvider.filterAll") }}
+                    </a-radio>
+                    <a-radio value="local">
+                        {{ $t("apiProvider.filterLocal") }}
+                    </a-radio>
+                    <a-radio value="api">
+                        {{ $t("apiProvider.filterApi") }}
+                    </a-radio>
+                </a-radio-group>
+                <span class="text-xs text-gray-400">
+                    {{ recordsShown.length }} /
+                    {{ serverStore.records.length }}
+                </span>
+            </div>
             <div>
                 <div v-if="!serverStore.records.length" class="py-20">
                     <div class="text-center">
@@ -425,6 +532,16 @@ onUnmounted(() => {
                         </div>
                     </div>
                     <div class="mt-5 text-center">
+                        <a-button
+                            type="primary"
+                            class="ml-1"
+                            @click="openApiProvider(selectorFunc)"
+                        >
+                            <template #icon>
+                                <icon-cloud />
+                            </template>
+                            {{ $t("apiProvider.entry") }}
+                        </a-button>
                         <a-button class="ml-1" @click="addDialog?.show()">
                             <template #icon>
                                 <icon-plus />
@@ -442,7 +559,6 @@ onUnmounted(() => {
                                 <a-doption @click="remoteAddDialog?.show()">
                                     {{ $t("model.remoteModel") }}
                                 </a-doption>
-                                
                             </template>
                         </a-dropdown>
                         <a-button class="mx-1" @click="helpShow = true">
@@ -481,9 +597,12 @@ onUnmounted(() => {
                         </div>
                     </div>
                 </div>
-                <div v-else class="flex flex-wrap -mx-2">
+                <div
+                    v-else-if="recordsShown.length"
+                    class="flex flex-wrap -mx-2"
+                >
                     <div
-                        v-for="record in serverStore.records"
+                        v-for="record in recordsShown"
                         :key="record.key"
                         class="w-full lg:w-1/2 2xl:w-1/3 p-2 mb-1"
                     >
@@ -505,6 +624,13 @@ onUnmounted(() => {
                                                     "
                                                     class="text-lg"
                                                 ></icon-cloud>
+                                                <icon-cloud
+                                                    v-else-if="
+                                                        record.type ===
+                                                        EnumServerType.API
+                                                    "
+                                                    class="text-lg text-purple-500"
+                                                ></icon-cloud>
                                                 <icon-apps
                                                     v-else-if="
                                                         record.config?.type ===
@@ -518,8 +644,28 @@ onUnmounted(() => {
                                     </div>
                                     <div class="inline-block mr-4">
                                         {{ record.title }}
+                                        <a-tag
+                                            v-if="
+                                                record.type ===
+                                                EnumServerType.API
+                                            "
+                                            size="small"
+                                            color="purple"
+                                            class="mx-1 rounded-lg"
+                                        >
+                                            API
+                                        </a-tag>
                                         <div
                                             v-if="
+                                                record.type ===
+                                                EnumServerType.API
+                                            "
+                                            class="inline-block rounded-3xl bg-gray-100 dark:bg-white/5 px-3 text-sm"
+                                        >
+                                            {{ apiProviderName(record) }}
+                                        </div>
+                                        <div
+                                            v-else-if="
                                                 record.type !==
                                                 EnumServerType.CLOUD
                                             "
@@ -528,6 +674,10 @@ onUnmounted(() => {
                                             v{{ record.version }}
                                         </div>
                                         <ServerOfflineAuthTag
+                                            v-if="
+                                                record.type !==
+                                                EnumServerType.API
+                                            "
                                             :record="record"
                                         />
                                     </div>
@@ -542,7 +692,21 @@ onUnmounted(() => {
                                     >
                                         <icon-thunderbolt />
                                     </a-tooltip>
+                                    <div
+                                        v-if="
+                                            record.type === EnumServerType.API
+                                        "
+                                        class="text-white px-2 py-1 rounded-full text-sm inline-flex items-center bg-green-500"
+                                    >
+                                        <div
+                                            class="w-2 h-2 rounded-full bg-white mr-2"
+                                        ></div>
+                                        <div>
+                                            {{ $t("apiProvider.available") }}
+                                        </div>
+                                    </div>
                                     <ServerStatus
+                                        v-else
                                         :status="record.status"
                                         :auto-start="record.autoStart!"
                                         :runtime="record.runtime"
@@ -581,7 +745,12 @@ onUnmounted(() => {
                                         :record="record"
                                     />
                                     <ServerActionComfyUIView :record="record" />
-                                    <ServerActionLog :record="record" />
+                                    <ServerActionLog
+                                        v-if="
+                                            record.type !== EnumServerType.API
+                                        "
+                                        :record="record"
+                                    />
                                     <ServerActionInfo :record="record" />
                                     <!-- 权重按需下载：状态描述在左，下载/暂停/重试按钮紧随其右 -->
                                     <ServerPrepareStatus :record="record" />
@@ -603,24 +772,40 @@ onUnmounted(() => {
                                     />
                                 </div>
                                 <div class="flex items-center">
-                                    <ServerStartTime :record="record" />
+                                    <ServerStartTime
+                                        v-if="
+                                            record.type !== EnumServerType.API
+                                        "
+                                        :record="record"
+                                    />
                                     <ServerActionMore
                                         :record="record"
                                         @update="doRefresh"
+                                        @edit="openApiEdit(record)"
                                     />
                                 </div>
                             </div>
                         </div>
                     </div>
                 </div>
+                <div v-else class="py-16 text-center text-gray-400">
+                    <div>{{ $t("apiProvider.filterEmpty") }}</div>
+                    <a-button
+                        type="text"
+                        class="mt-2"
+                        @click="typeFilter = 'all'"
+                    >
+                        {{ $t("apiProvider.filterClear") }}
+                    </a-button>
+                </div>
             </div>
         </div>
     </div>
     <ServerAddDialog ref="addDialog" @update="doRefresh" />
     <ServerRemoteAddDialog ref="remoteAddDialog" @update="doRefresh" />
-    
+    <ServerApiProviderDialog ref="apiProviderDialog" @update="doRefresh" />
+
     <ModelSettingDialog ref="modelSettingDialog" />
-    
 </template>
 
 <style scoped></style>

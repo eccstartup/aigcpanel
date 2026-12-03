@@ -19,7 +19,11 @@ const props = defineProps<{
 }>();
 const emit = defineEmits({
     update: () => true,
+    edit: () => true,
 });
+
+// 云厂商 API 记录：允许修改显示名称、密钥与默认模型
+const isApi = computed(() => props.record.type === EnumServerType.API);
 
 const doDelete = async () => {
     const record = props.record;
@@ -134,6 +138,12 @@ const disabled = computed(() => {
             </a-button>
         </a-tooltip>
         <template #content>
+            <a-doption v-if="isApi" @click="emit('edit')">
+                <template #icon>
+                    <icon-edit />
+                </template>
+                {{ $t("apiProvider.editAction") }}
+            </a-doption>
             <a-doption v-if="canOfflineAuth" @click="doOfflineAuth">
                 <template #icon>
                     <icon-safe />
