@@ -41,6 +41,8 @@ export const modelStore = defineStore("model", {
     state() {
         return {
             providers: [] as Provider[],
+            // 是否已经为“文案生成”等场景默认启用过 DeepSeek
+            defaultTextModelSeeded: false,
         };
     },
     actions: {
@@ -159,6 +161,35 @@ export const modelStore = defineStore("model", {
                 }
             }
             this.providers = results;
+            this.defaultTextModelSeeded = !!storageData?.defaultTextModelSeeded;
+            if (!this.defaultTextModelSeeded) {
+                this.defaultTextModelSeeded = true;
+                const hasTextModel = this.providers.some(
+                    (provider) =>
+                        provider.data.enabled &&
+                        provider.data.models.some(
+                            (m) =>
+                                m.enabled &&
+                                modelTypeNormalize(m.type) === "text",
+                        ),
+                );
+                if (!hasTextModel) {
+                    // 首次启动默认启用 DeepSeek 的对话模型，用户可在模型设置中修改
+                    const deepseek = this.providers.find(
+                        (p) => p.id === "deepseek",
+                    );
+                    if (deepseek) {
+                        deepseek.data.enabled = true;
+                        const chat = deepseek.data.models.find(
+                            (m) => m.id === "deepseek-chat",
+                        );
+                        if (chat) {
+                            chat.enabled = true;
+                        }
+                    }
+                }
+                await this.sync();
+            }
         },
         async enabledModels(type?: ModelType): Promise<ModelItem[]> {
             const results: ModelItem[] = [];
@@ -452,7 +483,11 @@ export const modelStore = defineStore("model", {
             );
             await $mapi.storage.write(
                 "models",
-                ObjectUtil.clone({ providerData, userProviders }),
+                ObjectUtil.clone({
+                    providerData,
+                    userProviders,
+                    defaultTextModelSeeded: model.defaultTextModelSeeded,
+                }),
             );
         }, 200),
     },

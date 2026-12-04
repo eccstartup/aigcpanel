@@ -7,9 +7,10 @@ import type {
     ApiProviderDefinition,
 } from "../types";
 import { paramBool, paramString, truncate } from "../util";
-import { requireSecret } from "./common";
+import { customBaseUrl, requireSecret } from "./common";
 
 const BASE_URL = "https://api.d-id.com";
+const apiBase = (config: ApiConfig): string => customBaseUrl(config, BASE_URL);
 const ASSET_TTL = 24 * 3600 * 1000;
 
 const headers = (ctx: ApiCallContext): Record<string, string> => {
@@ -33,7 +34,7 @@ const uploadImage = async (
     }
     const res = await httpJson({
         method: "POST",
-        url: BASE_URL + "/images",
+        url: apiBase(ctx.config) + "/images",
         headers: headers(ctx),
         data: {
             source_url: await ctx.media.imageToDataUri(file, {
@@ -74,7 +75,7 @@ const uploadAudio = async (
     const dataUri = await ctx.media.fileToDataUri(file, "audio/mpeg");
     const res = await httpJson({
         method: "POST",
-        url: BASE_URL + "/audios",
+        url: apiBase(ctx.config) + "/audios",
         headers: headers(ctx),
         data: { audio_url: dataUri },
         signal: ctx.signal,
@@ -146,7 +147,7 @@ const createTalk = async (ctx: ApiCallContext, data: any): Promise<string> => {
     const background = paramString(data, "background", "");
     const res = await httpJson({
         method: "POST",
-        url: BASE_URL + "/talks",
+        url: apiBase(ctx.config) + "/talks",
         headers: headers(ctx),
         data: {
             source_url: sourceUrl,
@@ -184,7 +185,7 @@ const waitTalk = async (
         async () => {
             const res = await httpJson({
                 method: "GET",
-                url: BASE_URL + "/talks/" + encodeURIComponent(talkId),
+                url: apiBase(ctx.config) + "/talks/" + encodeURIComponent(talkId),
                 headers: headers(ctx),
                 signal: ctx.signal,
                 timeout: 60_000,
@@ -237,6 +238,13 @@ const did: ApiProviderDefinition = {
             placeholderKey: "apiField.apiKeyPlaceholder",
             helpKey: "apiProvider.did.keyHelp",
         },
+        {
+            name: "baseUrl",
+            titleKey: "apiField.baseUrl",
+            type: "input",
+            placeholder: BASE_URL,
+            helpKey: "apiField.baseUrlHelp",
+        },
     ],
     capabilities: [
         {
@@ -251,7 +259,7 @@ const did: ApiProviderDefinition = {
                 const startedAt = Date.now();
                 await httpJson({
                     method: "GET",
-                    url: BASE_URL + "/credits",
+                    url: apiBase(ctx.config) + "/credits",
                     headers: headers(ctx),
                     signal: ctx.signal,
                     timeout: 30_000,

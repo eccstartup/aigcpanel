@@ -20,6 +20,17 @@ export const requireSecret = (ctx: ApiCallContext, name: string): string => {
     return value;
 };
 
+/**
+ * 自定义 Base URL：留空或填了非法值时回落到厂商默认地址。
+ */
+export const customBaseUrl = (config: ApiConfig, fallback: string): string => {
+    const value = String(config.baseUrl || "").trim();
+    if (/^https?:\/\//i.test(value)) {
+        return value.replace(/\/+$/, "");
+    }
+    return fallback;
+};
+
 export const requireConfig = (ctx: ApiCallContext, name: string): string => {
     const value = String(ctx.config[name] ?? "").trim();
     if (!value) {
@@ -112,4 +123,42 @@ export const ensureUrl = (url: string | undefined | null, label: string) => {
         });
     }
     return url;
+};
+
+/**
+ * 厂商只返回整段文本、没有时间戳时，按标点断句并按字数比例分配时长，
+ * 让字幕编辑器至少能得到可调整的分段。
+ */
+export const splitTextRecords = (
+    text: string,
+    durationMs: number,
+): { start: number; end: number; text: string }[] => {
+    const content = String(text || "").trim();
+    if (!content) {
+        return [];
+    }
+    const sentences =
+        content.match(/[^。！？!?；;\n]+[。！？!?；;]?/g)?.map((item) => item.trim()).filter(Boolean) || [
+            content,
+        ];
+    const total = Math.max(durationMs > 0 ? durationMs : 1000 * sentences.length, 100);
+    const weights = sentences.map(
+        (item) => Math.max(item.replace(/\s/g, "").length, 1),
+    );
+    const weightSum = weights.reduce((sum, value) => sum + value, 0);
+    const records = [];
+    let cursor = 0;
+    for (let i = 0; i < sentences.length; i++) {
+        const end =
+            i === sentences.length - 1
+                ? total
+                : Math.round((total * weights.slice(0, i + 1).reduce((a, b) => a + b, 0)) / weightSum);
+        records.push({
+            start: cursor,
+            end: Math.max(end, cursor + 1),
+            text: sentences[i],
+        });
+        cursor = end;
+    }
+    return records;
 };

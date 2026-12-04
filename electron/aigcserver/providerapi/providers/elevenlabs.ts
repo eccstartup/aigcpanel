@@ -15,11 +15,18 @@ import type {
     ApiVoiceOption,
 } from "../types";
 import { paramNumber, paramString } from "../util";
-import { requireSecret, voiceOptions } from "./common";
+import {
+    customBaseUrl,
+    requireSecret,
+    splitTextRecords,
+    voiceOptions,
+} from "./common";
 
 const BASE_URL = "https://api.elevenlabs.io";
 const DEFAULT_MODEL = "eleven_multilingual_v2";
 const DEFAULT_VOICE = "21m00Tcm4TlvDq8ikWAM";
+
+const apiBase = (config: ApiConfig): string => customBaseUrl(config, BASE_URL);
 
 const header = (ctx: ApiCallContext) => ({
     "xi-api-key": requireSecret(ctx, "apiKey"),
@@ -117,7 +124,7 @@ const synthesize = async (
     }
     const buffer = await httpRequest<Buffer>({
         method: "POST",
-        url: BASE_URL + "/v1/text-to-speech/" + encodeURIComponent(voice),
+        url: apiBase(ctx.config) + "/v1/text-to-speech/" + encodeURIComponent(voice),
         headers: {
             ...header(ctx),
             Accept: "audio/mpeg",
@@ -172,7 +179,7 @@ const cloneVoice = async (
     });
     const res = await httpJson({
         method: "POST",
-        url: BASE_URL + "/v1/voices/add",
+        url: apiBase(ctx.config) + "/v1/voices/add",
         headers: {
             "xi-api-key": requireSecret(ctx, "apiKey"),
             ...formHeaders(form),
@@ -199,7 +206,7 @@ const cloneVoice = async (
 const listVoices = async (ctx: ApiCallContext): Promise<ApiVoiceOption[]> => {
     const res = await httpJson({
         method: "GET",
-        url: BASE_URL + "/v1/voices",
+        url: apiBase(ctx.config) + "/v1/voices",
         headers: header(ctx),
         signal: ctx.signal,
         timeout: 60_000,
@@ -210,6 +217,123 @@ const listVoices = async (ctx: ApiCallContext): Promise<ApiVoiceOption[]> => {
             value: String(item.voice_id),
             label: String(item.name || item.voice_id),
         }));
+};
+
+const asrParams = (config: ApiConfig): ApiParamDef[] => [
+    {
+        name: "model",
+        titleKey: "apiParam.model",
+        type: "input",
+        defaultValue: config.asrModel || "scribe_v1",
+    },
+    {
+        name: "language",
+        titleKey: "apiParam.language",
+        type: "input",
+        placeholder: t("apiParam.languagePlaceholder"),
+    },
+];
+
+const joinWord = (text: string, word: string): string => {
+    if (!text) {
+        return word;
+    }
+    const last = text.slice(-1);
+    const first = word.slice(0, 1);
+    if (/[A-Za-z0-9]$/.test(last) && /^[A-Za-z0-9]/.test(first)) {
+        return text + " " + word;
+    }
+    return text + word;
+};
+
+const recordsFromWords = (words: any[]) => {
+    const records: { start: number; end: number; text: string }[] = [];
+    let current: { start: number; end: number; text: string } | null = null;
+    const flush = () => {
+        if (current && current.text.trim()) {
+            records.push(current);
+        }
+        current = null;
+    };
+    for (const word of words) {
+        if (word?.type && word.type !== "word") {
+            continue;
+        }
+        const text = String(word?.text || "").trim();
+        if (!text) {
+            continue;
+        }
+        const start = Math.round(Number(word?.start || 0) * 1000);
+        const end = Math.round(Number(word?.end || start / 1000) * 1000);
+        if (!current) {
+            current = { start, end, text };
+        } else {
+            current.text = joinWord(current.text, text);
+            current.end = Math.max(current.end, end);
+        }
+        if (
+            /[。！？!?；;]$/.test(current.text) ||
+            current.end - current.start >= 8000
+        ) {
+            flush();
+        }
+    }
+    flush();
+    return records;
+};
+
+const transcribe = async (
+    ctx: ApiCallContext,
+    data: any,
+): Promise<{ records: any[] }> => {
+    const audio = String(data?.audio || "");
+    if (!audio) {
+        throw new ApiError("config", {
+            message: t("apiError.audioRequired"),
+        });
+    }
+    const file = await ctx.media.prepareAudio(audio, {
+        maxBytes: 100 * 1024 * 1024,
+    });
+    const form = await createForm();
+    appendFile(form, "file", file, {
+        filename: ctx.media.baseName(file) + ".mp3",
+        contentType: "audio/mpeg",
+    });
+    form.append(
+        "model_id",
+        paramString(data, "model", ctx.config.asrModel || "scribe_v1"),
+    );
+    form.append("timestamps_granularity", "word");
+    const language = paramString(data, "language", "").trim();
+    if (language) {
+        form.append("language_code", language);
+    }
+    const res = await httpJson({
+        method: "POST",
+        url: apiBase(ctx.config) + "/v1/speech-to-text",
+        headers: {
+            "xi-api-key": requireSecret(ctx, "apiKey"),
+            ...formHeaders(form),
+        },
+        data: form,
+        signal: ctx.signal,
+        timeout: 600_000,
+    });
+    let records = Array.isArray(res?.words) ? recordsFromWords(res.words) : [];
+    if (!records.length && (res?.text || res?.transcription)) {
+        const duration = await ctx.media.probeDuration(audio);
+        records = splitTextRecords(
+            String(res.text || res.transcription),
+            Math.round(duration * 1000),
+        );
+    }
+    if (!records.length) {
+        throw new ApiError("vendor", {
+            message: t("apiError.soundAsrResultEmpty"),
+        });
+    }
+    return { records };
 };
 
 const elevenlabs: ApiProviderDefinition = {
@@ -229,6 +353,13 @@ const elevenlabs: ApiProviderDefinition = {
             placeholderKey: "apiField.apiKeyPlaceholder",
         },
         {
+            name: "baseUrl",
+            titleKey: "apiField.baseUrl",
+            type: "input",
+            placeholder: BASE_URL,
+            helpKey: "apiField.baseUrlHelp",
+        },
+        {
             name: "defaultVoice",
             titleKey: "apiField.defaultVoice",
             type: "input",
@@ -240,6 +371,13 @@ const elevenlabs: ApiProviderDefinition = {
             titleKey: "apiField.defaultTtsModel",
             type: "input",
             defaultValue: DEFAULT_MODEL,
+            advanced: true,
+        },
+        {
+            name: "asrModel",
+            titleKey: "apiField.defaultAsrModel",
+            type: "input",
+            defaultValue: "scribe_v1",
             advanced: true,
         },
     ],
@@ -291,6 +429,12 @@ const elevenlabs: ApiProviderDefinition = {
                     voiceId,
                 );
             },
+        },
+        {
+            function: "asr",
+            titleKey: "apiCapability.asr",
+            params: asrParams,
+            run: async (ctx, data) => await transcribe(ctx, data),
         },
     ],
 };

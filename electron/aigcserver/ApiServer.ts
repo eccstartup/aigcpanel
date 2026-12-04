@@ -46,6 +46,7 @@ const CAPABILITY_METHODS: ApiCapabilityFunction[] = [
     "imageToVideo",
     "textToImage",
     "imageToImage",
+    "asr",
 ];
 
 export const ApiServer = function (serverInfo: ServerInfo) {
@@ -223,16 +224,27 @@ export const ApiServer = function (serverInfo: ServerInfo) {
         };
 
         try {
-            const url = await capability.run(ctx, data || ({} as any));
-            if (!url) {
-                throw new ApiError("unknown", {
-                    message: t("apiError.emptyResult", { label: fn }),
-                });
-            }
-            if (!fs.existsSync(url)) {
-                throw new ApiError("unknown", {
-                    message: t("apiError.resultMissing", { path: url }),
-                });
+            const output = await capability.run(ctx, data || ({} as any));
+            let resultData: any;
+            if (
+                output &&
+                typeof output === "object" &&
+                Array.isArray((output as any).records)
+            ) {
+                resultData = { records: (output as any).records };
+            } else {
+                const url = String(output || "");
+                if (!url) {
+                    throw new ApiError("unknown", {
+                        message: t("apiError.emptyResult", { label: fn }),
+                    });
+                }
+                if (!fs.existsSync(url)) {
+                    throw new ApiError("unknown", {
+                        message: t("apiError.resultMissing", { path: url }),
+                    });
+                }
+                resultData = { url };
             }
             const duration = Date.now() - startedAt;
             Log.info("apiServer.call.done", {
@@ -249,7 +261,7 @@ export const ApiServer = function (serverInfo: ServerInfo) {
                     type: "success",
                     start: startedAt,
                     end: Date.now(),
-                    data: { url },
+                    data: resultData,
                 },
             };
         } catch (e: any) {

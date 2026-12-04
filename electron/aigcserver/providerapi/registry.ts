@@ -23,6 +23,12 @@ import did from "./providers/did";
 import hedra from "./providers/hedra";
 import openai from "./providers/openai";
 import gemini from "./providers/gemini";
+import zhipu from "./providers/zhipu";
+import qianfan from "./providers/qianfan";
+import siliconflow from "./providers/siliconflow";
+import stability from "./providers/stability";
+import bfl from "./providers/bfl";
+import fal from "./providers/fal";
 import mock from "./providers/mock";
 
 const definitions: ApiProviderDefinition[] = [
@@ -31,12 +37,18 @@ const definitions: ApiProviderDefinition[] = [
     volcengineArk,
     volcengineSpeech,
     aliyunBailian,
+    zhipu,
+    qianfan,
+    siliconflow,
     elevenlabs,
     heygen,
     did,
     hedra,
     openai,
     gemini,
+    stability,
+    bfl,
+    fal,
     mock,
 ];
 
@@ -117,7 +129,9 @@ export const resolveFields = (
         secret: !!field.secret,
         required: !!field.required,
         defaultValue: field.defaultValue,
-        placeholder: field.placeholderKey ? t(field.placeholderKey) : undefined,
+        placeholder: field.placeholderKey
+            ? t(field.placeholderKey)
+            : field.placeholder,
         help: field.helpKey ? t(field.helpKey) : undefined,
         options: field.options
             ? field.options.map((option) => ({
@@ -185,6 +199,7 @@ export const capabilityOrder: ApiCapabilityFunction[] = [
     "imageToVideo",
     "textToImage",
     "imageToImage",
+    "asr",
 ];
 
 export const sortFunctions = (functions: string[]): string[] => {

@@ -241,14 +241,10 @@ const kling: ApiProviderDefinition = {
         },
         {
             name: "baseUrl",
-            titleKey: "apiField.region",
-            type: "select",
-            defaultValue: "cn",
-            options: [
-                { value: "cn", labelKey: "apiOption.regionCn" },
-                { value: "sg", labelKey: "apiOption.regionSg" },
-            ],
-            helpKey: "apiProvider.kling.regionHelp",
+            titleKey: "apiField.baseUrl",
+            type: "input",
+            placeholder: BASE_CN,
+            helpKey: "apiField.baseUrlHelp",
         },
         {
             name: "model",

@@ -24,14 +24,12 @@ const DEFAULT_MODEL = "MiniMax-Hailuo-2.3";
 const DEFAULT_TTS_MODEL = "speech-2.6-hd";
 
 const baseUrl = (config: ApiConfig): string => {
-    if (config.region === "global" || config.baseUrl === "global") {
-        return BASE_GLOBAL;
+    const custom = String(config.baseUrl || "").trim();
+    if (/^https?:\/\//i.test(custom)) {
+        return custom.replace(/\/+$/, "");
     }
-    if (
-        typeof config.baseUrl === "string" &&
-        /^https?:\/\//.test(config.baseUrl)
-    ) {
-        return config.baseUrl.replace(/\/+$/, "");
+    if (config.region === "global" || custom === "global") {
+        return BASE_GLOBAL;
     }
     return BASE_CN;
 };
@@ -419,6 +417,14 @@ const minimax: ApiProviderDefinition = {
                 { value: "cn", labelKey: "apiOption.regionCn" },
                 { value: "global", labelKey: "apiOption.regionGlobal" },
             ],
+        },
+        {
+            name: "baseUrl",
+            titleKey: "apiField.baseUrl",
+            type: "input",
+            placeholder: BASE_CN,
+            helpKey: "apiField.baseUrlHelp",
+            advanced: true,
         },
         {
             name: "groupId",

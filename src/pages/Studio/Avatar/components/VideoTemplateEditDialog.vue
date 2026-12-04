@@ -4,6 +4,7 @@ import { Dialog } from "../../../../lib/dialog";
 import { t } from "../../../../lang";
 import { FileUtil } from "../../../../lib/file";
 import VideoPlayer from "../../../../components/common/VideoPlayer.vue";
+import CameraCaptureDialog from "./CameraCaptureDialog.vue";
 import {
     VideoTemplateRecord,
     VideoTemplateService,
@@ -20,6 +21,7 @@ const imageExtensions = ["jpg", "jpeg", "png", "webp", "bmp"];
 
 const visible = ref(false);
 const videoPlayer = ref<InstanceType<typeof VideoPlayer> | null>(null);
+const cameraDialog = ref<InstanceType<typeof CameraCaptureDialog> | null>(null);
 
 const onVisibleChange = (v: boolean) => {
     if (!v) {
@@ -55,21 +57,11 @@ const onMediaTypeChange = () => {
     resetMedia();
 };
 
-const doSelectFile = async () => {
-    const isImage = mediaType.value === "image";
-    const path = await window.$mapi.file.openFile({
-        filters: [
-            {
-                name: t(isImage ? "media.image" : "media.video"),
-                extensions: isImage ? imageExtensions : videoExtensions,
-            },
-        ],
-    });
-    if (!path) return;
+const applyMediaPath = async (path: string) => {
     formData.value.video = path;
     previewVideoPath.value = "";
     previewImagePath.value = "";
-    if (isImage) {
+    if (mediaType.value === "image") {
         // Images need no conversion for preview, the video is built on save
         previewImagePath.value = path;
         return;
@@ -100,6 +92,24 @@ const doSelectFile = async () => {
     }
 };
 
+const doSelectFile = async () => {
+    const isImage = mediaType.value === "image";
+    const path = await window.$mapi.file.openFile({
+        filters: [
+            {
+                name: t(isImage ? "media.image" : "media.video"),
+                extensions: isImage ? imageExtensions : videoExtensions,
+            },
+        ],
+    });
+    if (!path) return;
+    await applyMediaPath(path);
+};
+
+const doOpenCamera = () => {
+    cameraDialog.value?.open(mediaType.value);
+};
+
 const doSave = async () => {
     if (!formData.value.name) {
         Dialog.tipError(t("hint.inputName"));
@@ -111,6 +121,10 @@ const doSave = async () => {
                 ? t("hint.selectImage")
                 : t("hint.selectVideo"),
         );
+        return;
+    }
+    if (isConvertingPreview.value) {
+        Dialog.tipError(t("hint.videoConverting"));
         return;
     }
     const exists = await VideoTemplateService.getByName(formData.value.name);
@@ -129,7 +143,7 @@ const doSave = async () => {
         const sourcePath =
             mediaType.value === "image"
                 ? await ffmpegImageToVideo(formData.value.video)
-                : formData.value.video;
+                : previewVideoPath.value || formData.value.video;
         const normalPath = await ffmpegVideoNormal(sourcePath, {
             durationMax: 120,
         });
@@ -292,7 +306,7 @@ const emit = defineEmits({
                                         </div>
                                     </div>
                                 </div>
-                                <div v-else class="mb-3">
+                                <div class="mb-3 flex items-center gap-2">
                                     <a-button @click="doSelectFile">
                                         <template #icon>
                                             <icon-upload />
@@ -302,6 +316,12 @@ const emit = defineEmits({
                                                 ? $t("media.selectImage")
                                                 : $t("media.selectVideo")
                                         }}
+                                    </a-button>
+                                    <a-button @click="doOpenCamera">
+                                        <template #icon>
+                                            <icon-camera />
+                                        </template>
+                                        {{ $t("avatar.cameraCapture") }}
                                     </a-button>
                                 </div>
                             </div>
@@ -387,6 +407,7 @@ const emit = defineEmits({
                     </div>
                 </div>
             </div>
+            <CameraCaptureDialog ref="cameraDialog" @select="applyMediaPath" />
         </div>
     </a-modal>
 </template>

@@ -15,9 +15,11 @@ import type {
     ApiProviderDefinition,
 } from "../types";
 import { paramString, truncate } from "../util";
-import { requireSecret } from "./common";
+import { customBaseUrl, requireSecret, structuralTest } from "./common";
 
 const BASE_URL = "https://api.heygen.com";
+
+const apiBase = (config: ApiConfig): string => customBaseUrl(config, BASE_URL);
 
 const headers = (ctx: ApiCallContext): Record<string, string> => ({
     "x-api-key": requireSecret(ctx, "apiKey"),
@@ -39,7 +41,7 @@ const uploadAsset = async (
     appendFile(form, "file", file, { contentType: mime });
     const res = await httpJson({
         method: "POST",
-        url: BASE_URL + "/v3/assets",
+        url: apiBase(ctx.config) + "/v3/assets",
         headers: {
             "x-api-key": requireSecret(ctx, "apiKey"),
             ...formHeaders(form),
@@ -128,7 +130,7 @@ const createVideo = async (ctx: ApiCallContext, data: any): Promise<string> => {
     );
     const res = await httpJson({
         method: "POST",
-        url: BASE_URL + "/v3/videos",
+        url: apiBase(ctx.config) + "/v3/videos",
         headers: headers(ctx),
         data: {
             type: "image",
@@ -164,7 +166,7 @@ const waitVideo = async (
         async () => {
             const res = await httpJson({
                 method: "GET",
-                url: BASE_URL + "/v3/videos/" + encodeURIComponent(videoId),
+                url: apiBase(ctx.config) + "/v3/videos/" + encodeURIComponent(videoId),
                 headers: headers(ctx),
                 signal: ctx.signal,
                 timeout: 60_000,
@@ -206,7 +208,7 @@ const heygen: ApiProviderDefinition = {
     titleKey: "apiProvider.heygen.title",
     descriptionKey: "apiProvider.heygen.desc",
     group: "global",
-    docsUrl: "https://docs.heygen.com/",
+    docsUrl: "https://developers.heygen.com/",
     accent: "#7C3AED",
     fields: [
         {
@@ -218,6 +220,13 @@ const heygen: ApiProviderDefinition = {
             placeholderKey: "apiField.apiKeyPlaceholder",
             helpKey: "apiProvider.heygen.keyHelp",
         },
+        {
+            name: "baseUrl",
+            titleKey: "apiField.baseUrl",
+            type: "input",
+            placeholder: BASE_URL,
+            helpKey: "apiField.baseUrlHelp",
+        },
     ],
     capabilities: [
         {
@@ -228,22 +237,7 @@ const heygen: ApiProviderDefinition = {
                 const videoId = await createVideo(ctx, data);
                 return await waitVideo(ctx, videoId);
             },
-            test: async (ctx) => {
-                const startedAt = Date.now();
-                await httpJson({
-                    method: "GET",
-                    url: BASE_URL + "/v2/user/me",
-                    headers: headers(ctx),
-                    signal: ctx.signal,
-                    timeout: 30_000,
-                });
-                return {
-                    ok: true,
-                    verified: true,
-                    message: t("apiProvider.testSuccess"),
-                    latency: Date.now() - startedAt,
-                };
-            },
+            test: structuralTest,
         },
     ],
 };

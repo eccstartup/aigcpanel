@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ModelSelector from "./ModelSelector.vue";
+import ModelSettingDialog from "./ModelSettingDialog.vue";
 import { onMounted, ref, watch } from "vue";
 import { StorageUtil } from "../../lib/storage";
 import { useModelStore } from "./store/model";
@@ -10,6 +11,7 @@ import { ChatParam } from "./types";
 
 const modelStore = useModelStore();
 const selectedModel = ref<string>("");
+const modelSettingDialog = ref<any>(null);
 const props = defineProps({
     biz: {
         type: String,
@@ -90,5 +92,15 @@ defineExpose({
 </script>
 
 <template>
-    <ModelSelector v-model="selectedModel" />
+    <div class="flex items-center gap-1">
+        <ModelSelector v-model="selectedModel" />
+        <a-tooltip :content="$t('model.configure')">
+            <a-button size="small" @click="modelSettingDialog?.show()">
+                <template #icon>
+                    <icon-settings />
+                </template>
+            </a-button>
+        </a-tooltip>
+    </div>
+    <ModelSettingDialog ref="modelSettingDialog" />
 </template>

@@ -35,7 +35,17 @@ export type ApiCapabilityFunction =
     | "textToVideo"
     | "imageToVideo"
     | "textToImage"
-    | "imageToImage";
+    | "imageToImage"
+    | "asr";
+
+/** ASR 识别结果，时间单位为毫秒 */
+export type ApiAsrRecord = {
+    start: number;
+    end: number;
+    text: string;
+};
+
+export type ApiRunOutput = string | { records: ApiAsrRecord[] };
 
 export type ApiConfig = {
     provider: string;
@@ -80,6 +90,8 @@ export type ApiProviderFieldDef = {
     required?: boolean;
     defaultValue?: string | number | boolean;
     placeholderKey?: string;
+    /** 字面量占位符（如示例 Base URL），placeholderKey 优先 */
+    placeholder?: string;
     helpKey?: string;
     options?: ApiOptionDef[];
     advanced?: boolean;
@@ -129,8 +141,8 @@ export type ApiCapabilityDef = {
     function: ApiCapabilityFunction;
     titleKey: string;
     params(config: ApiConfig): ApiParamDef[];
-    /** 返回本地文件绝对路径 */
-    run(ctx: ApiCallContext, data: any): Promise<string>;
+    /** 返回本地文件绝对路径，或 ASR 识别记录 */
+    run(ctx: ApiCallContext, data: any): Promise<ApiRunOutput>;
     test?(ctx: ApiCallContext): Promise<ApiTestResult>;
     voices?(ctx: ApiCallContext): Promise<ApiVoiceOption[]>;
 };

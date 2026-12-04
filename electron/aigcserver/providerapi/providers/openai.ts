@@ -13,10 +13,17 @@ import type {
     ApiProviderDefinition,
 } from "../types";
 import { paramString, truncate } from "../util";
-import { pickImageInput, requireSecret } from "./common";
+import {
+    customBaseUrl,
+    pickImageInput,
+    requireSecret,
+    splitTextRecords,
+} from "./common";
 
 const BASE_URL = "https://api.openai.com/v1";
 const DEFAULT_MODEL = "gpt-image-1.5";
+
+const apiBase = (config: ApiConfig): string => customBaseUrl(config, BASE_URL);
 
 const headers = (ctx: ApiCallContext): Record<string, string> => {
     const result: Record<string, string> = {
@@ -112,7 +119,7 @@ const generate = async (ctx: ApiCallContext, data: any): Promise<string> => {
     }
     const res = await httpJson({
         method: "POST",
-        url: BASE_URL + "/images/generations",
+        url: apiBase(ctx.config) + "/images/generations",
         headers: headers(ctx),
         data: {
             model: paramString(
@@ -156,7 +163,7 @@ const edit = async (
     });
     const res = await httpJson({
         method: "POST",
-        url: BASE_URL + "/images/edits",
+        url: apiBase(ctx.config) + "/images/edits",
         headers: {
             Authorization: `Bearer ${requireSecret(ctx, "apiKey")}`,
             ...formHeaders(form),
@@ -166,6 +173,90 @@ const edit = async (
         timeout: 600_000,
     });
     return await saveResult(ctx, res);
+};
+
+const asrParams = (config: ApiConfig): ApiParamDef[] => [
+    {
+        name: "model",
+        titleKey: "apiParam.model",
+        type: "input",
+        defaultValue: config.asrModel || "whisper-1",
+    },
+    {
+        name: "language",
+        titleKey: "apiParam.language",
+        type: "input",
+        placeholder: t("apiParam.languagePlaceholder"),
+    },
+    {
+        name: "prompt",
+        titleKey: "apiParam.promptOptional",
+        type: "textarea",
+        placeholder: t("apiParam.asrPromptPlaceholder"),
+    },
+];
+
+const transcribe = async (
+    ctx: ApiCallContext,
+    data: any,
+): Promise<{ records: any[] }> => {
+    const audio = String(data?.audio || "");
+    if (!audio) {
+        throw new ApiError("config", {
+            message: t("apiError.audioRequired"),
+        });
+    }
+    const file = await ctx.media.prepareAudio(audio, {
+        maxBytes: 25 * 1024 * 1024,
+    });
+    const form = await createForm();
+    appendFile(form, "file", file, {
+        filename: ctx.media.baseName(file) + ".mp3",
+        contentType: "audio/mpeg",
+    });
+    form.append(
+        "model",
+        paramString(data, "model", ctx.config.asrModel || "whisper-1"),
+    );
+    form.append("response_format", "verbose_json");
+    form.append("timestamp_granularities[]", "segment");
+    const language = paramString(data, "language", "").trim();
+    if (language) {
+        form.append("language", language);
+    }
+    const prompt = String(data?.prompt || "").trim();
+    if (prompt) {
+        form.append("prompt", prompt);
+    }
+    const res = await httpJson({
+        method: "POST",
+        url: apiBase(ctx.config) + "/audio/transcriptions",
+        headers: {
+            Authorization: `Bearer ${requireSecret(ctx, "apiKey")}`,
+            ...formHeaders(form),
+        },
+        data: form,
+        signal: ctx.signal,
+        timeout: 600_000,
+    });
+    const segments = Array.isArray(res?.segments) ? res.segments : [];
+    let records = segments
+        .map((item: any) => ({
+            start: Math.round(Number(item?.start || 0) * 1000),
+            end: Math.round(Number(item?.end || 0) * 1000),
+            text: String(item?.text || "").trim(),
+        }))
+        .filter((item: any) => item.text);
+    if (!records.length && res?.text) {
+        const duration = await ctx.media.probeDuration(audio);
+        records = splitTextRecords(String(res.text), Math.round(duration * 1000));
+    }
+    if (!records.length) {
+        throw new ApiError("vendor", {
+            message: t("apiError.soundAsrResultEmpty"),
+        });
+    }
+    return { records };
 };
 
 const openai: ApiProviderDefinition = {
@@ -185,6 +276,13 @@ const openai: ApiProviderDefinition = {
             placeholderKey: "apiField.apiKeyPlaceholder",
         },
         {
+            name: "baseUrl",
+            titleKey: "apiField.baseUrl",
+            type: "input",
+            placeholder: BASE_URL,
+            helpKey: "apiField.baseUrlHelp",
+        },
+        {
             name: "organization",
             titleKey: "apiField.organization",
             type: "input",
@@ -195,6 +293,13 @@ const openai: ApiProviderDefinition = {
             titleKey: "apiField.defaultImageModel",
             type: "input",
             defaultValue: DEFAULT_MODEL,
+            advanced: true,
+        },
+        {
+            name: "asrModel",
+            titleKey: "apiField.defaultAsrModel",
+            type: "input",
+            defaultValue: "whisper-1",
             advanced: true,
         },
     ],
@@ -208,7 +313,7 @@ const openai: ApiProviderDefinition = {
                 const startedAt = Date.now();
                 await httpJson({
                     method: "GET",
-                    url: BASE_URL + "/models",
+                    url: apiBase(ctx.config) + "/models",
                     headers: headers(ctx),
                     signal: ctx.signal,
                     timeout: 30_000,
@@ -237,6 +342,12 @@ const openai: ApiProviderDefinition = {
                 }
                 return await edit(ctx, data, input);
             },
+        },
+        {
+            function: "asr",
+            titleKey: "apiCapability.asr",
+            params: asrParams,
+            run: async (ctx, data) => await transcribe(ctx, data),
         },
     ],
 };

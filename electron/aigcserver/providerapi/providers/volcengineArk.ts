@@ -7,9 +7,10 @@ import type {
     ApiProviderDefinition,
 } from "../types";
 import { paramBool, paramString, truncate } from "../util";
-import { ensureUrl, pickImageInput, requireSecret } from "./common";
+import { customBaseUrl, ensureUrl, pickImageInput, requireSecret } from "./common";
 
 const BASE_URL = "https://ark.cn-beijing.volces.com/api/v3";
+const apiBase = (config: ApiConfig): string => customBaseUrl(config, BASE_URL);
 const DEFAULT_IMAGE_MODEL = "doubao-seedream-4-0-250828";
 const DEFAULT_VIDEO_MODEL = "doubao-seedance-1-0-pro-250528";
 
@@ -94,7 +95,7 @@ const generateImage = async (
     }
     const res = await httpJson({
         method: "POST",
-        url: BASE_URL + "/images/generations",
+        url: apiBase(ctx.config) + "/images/generations",
         headers: header(ctx),
         data: body,
         signal: ctx.signal,
@@ -219,7 +220,7 @@ const createVideo = async (
     }
     const res = await httpJson({
         method: "POST",
-        url: BASE_URL + "/contents/generations/tasks",
+        url: apiBase(ctx.config) + "/contents/generations/tasks",
         headers: header(ctx),
         data: {
             model: paramString(
@@ -249,7 +250,7 @@ const waitVideo = async (
             const res = await httpJson({
                 method: "GET",
                 url:
-                    BASE_URL +
+                    apiBase(ctx.config) +
                     "/contents/generations/tasks/" +
                     encodeURIComponent(taskId),
                 headers: header(ctx),
@@ -296,6 +297,13 @@ const volcengineArk: ApiProviderDefinition = {
             required: true,
             placeholderKey: "apiField.apiKeyPlaceholder",
             helpKey: "apiProvider.volcengineArk.keyHelp",
+        },
+        {
+            name: "baseUrl",
+            titleKey: "apiField.baseUrl",
+            type: "input",
+            placeholder: BASE_URL,
+            helpKey: "apiField.baseUrlHelp",
         },
         {
             name: "imageModel",

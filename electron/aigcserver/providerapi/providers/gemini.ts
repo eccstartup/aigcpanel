@@ -1,5 +1,5 @@
 import { t } from "../../../config/lang";
-import { ApiError, httpJson, poll } from "../http";
+import { ApiError, downloadToTemp, httpJson, poll } from "../http";
 import type {
     ApiCallContext,
     ApiConfig,
@@ -7,11 +7,14 @@ import type {
     ApiProviderDefinition,
 } from "../types";
 import { paramString, truncate } from "../util";
-import { pickImageInput, requireSecret } from "./common";
+import { customBaseUrl, pickImageInput, requireSecret } from "./common";
 
 const BASE_URL = "https://generativelanguage.googleapis.com";
+const INTERACTIONS_URL = "/v1beta/interactions";
 const DEFAULT_IMAGE_MODEL = "gemini-3-pro-image";
-const DEFAULT_VIDEO_MODEL = "gemini-omni-flash-preview";
+const DEFAULT_VIDEO_MODEL = "gemini-omni-1.2-flash";
+
+const apiBase = (config: ApiConfig): string => customBaseUrl(config, BASE_URL);
 
 const headers = (ctx: ApiCallContext): Record<string, string> => ({
     "x-goog-api-key": requireSecret(ctx, "apiKey"),
@@ -91,7 +94,7 @@ const generateImage = async (
     const res = await httpJson({
         method: "POST",
         url:
-            BASE_URL +
+            apiBase(ctx.config) +
             "/v1beta/models/" +
             encodeURIComponent(model) +
             ":generateContent",
@@ -143,7 +146,19 @@ const videoParams = (config: ApiConfig): ApiParamDef[] => [
     },
 ];
 
-const extractVideo = (res: any): string | null => {
+type VideoBlock = { data?: string; uri?: string };
+
+const isVideoBlock = (block: any): boolean => {
+    if (!block) {
+        return false;
+    }
+    if (block.type === "video") {
+        return true;
+    }
+    return String(block.mime_type || block.mimeType || "").startsWith("video/");
+};
+
+const extractVideo = (res: any): VideoBlock | null => {
     const blocks: any[] = [];
     for (const step of res?.steps || []) {
         blocks.push(...(step?.content || []));
@@ -159,17 +174,56 @@ const extractVideo = (res: any): string | null => {
         blocks.push(item);
     }
     for (const block of blocks) {
-        if (
-            (block?.type === "video" || block?.mime_type === "video/mp4") &&
-            block?.data
-        ) {
-            return String(block.data);
+        if (!isVideoBlock(block)) {
+            continue;
         }
-        if (block?.inlineData?.data) {
-            return String(block.inlineData.data);
+        const data =
+            block?.data ||
+            block?.inlineData?.data ||
+            block?.inline_data?.data ||
+            block?.content?.data;
+        if (data) {
+            return { data: String(data) };
+        }
+        const uri =
+            block?.uri ||
+            block?.file_uri ||
+            block?.fileUri ||
+            block?.content?.uri;
+        if (uri) {
+            return { uri: String(uri) };
         }
     }
     return null;
+};
+
+const saveVideo = async (
+    ctx: ApiCallContext,
+    block: VideoBlock,
+): Promise<string> => {
+    if (block.data) {
+        return await ctx.media.writeBase64(block.data, "mp4");
+    }
+    if (block.uri) {
+        let host = "";
+        try {
+            host = new URL(block.uri).host;
+        } catch (e) {
+            host = "";
+        }
+        const downloadHeaders =
+            host === "generativelanguage.googleapis.com"
+                ? { "x-goog-api-key": requireSecret(ctx, "apiKey") }
+                : undefined;
+        return await downloadToTemp(block.uri, "mp4", {
+            headers: downloadHeaders,
+            signal: ctx.signal,
+            maxBytes: 1024 * 1024 * 1024,
+        });
+    }
+    throw new ApiError("vendor", {
+        message: t("apiError.emptyResult", { label: "video" }),
+    });
 };
 
 const generateVideo = async (
@@ -189,20 +243,16 @@ const generateVideo = async (
     );
     const res = await httpJson({
         method: "POST",
-        url: BASE_URL + "/v1beta/models/interactions",
+        url: apiBase(ctx.config) + INTERACTIONS_URL,
         headers: headers(ctx),
         data: {
             model,
-            input: [
-                {
-                    type: "text",
-                    text:
-                        prompt +
-                        "\nAspect ratio: " +
-                        paramString(data, "aspectRatio", "16:9"),
-                },
-            ],
-            response_modalities: ["video"],
+            input: prompt,
+            response_format: {
+                type: "video",
+                aspect_ratio: paramString(data, "aspectRatio", "16:9"),
+            },
+            background: true,
             store: false,
         },
         signal: ctx.signal,
@@ -221,8 +271,9 @@ const generateVideo = async (
                 const current = await httpJson({
                     method: "GET",
                     url:
-                        BASE_URL +
-                        "/v1beta/models/interactions/" +
+                        apiBase(ctx.config) +
+                        INTERACTIONS_URL +
+                        "/" +
                         encodeURIComponent(String(id)),
                     headers: headers(ctx),
                     signal: ctx.signal,
@@ -234,7 +285,8 @@ const generateVideo = async (
                 if (
                     status === "failed" ||
                     status === "error" ||
-                    status === "cancelled"
+                    status === "cancelled" ||
+                    status === "canceled"
                 ) {
                     throw new ApiError("vendor", {
                         detail:
@@ -251,13 +303,13 @@ const generateVideo = async (
             },
         );
     }
-    const base64 = extractVideo(final);
-    if (!base64) {
+    const block = extractVideo(final);
+    if (!block) {
         throw new ApiError("vendor", {
             message: t("apiError.emptyResult", { label: "video" }),
         });
     }
-    return await ctx.media.writeBase64(base64, "mp4");
+    return await saveVideo(ctx, block);
 };
 
 const gemini: ApiProviderDefinition = {
@@ -275,6 +327,13 @@ const gemini: ApiProviderDefinition = {
             secret: true,
             required: true,
             placeholderKey: "apiField.apiKeyPlaceholder",
+        },
+        {
+            name: "baseUrl",
+            titleKey: "apiField.baseUrl",
+            type: "input",
+            placeholder: BASE_URL,
+            helpKey: "apiField.baseUrlHelp",
         },
         {
             name: "imageModel",
@@ -301,7 +360,7 @@ const gemini: ApiProviderDefinition = {
                 const startedAt = Date.now();
                 await httpJson({
                     method: "GET",
-                    url: BASE_URL + "/v1beta/models",
+                    url: apiBase(ctx.config) + "/v1beta/models",
                     headers: headers(ctx),
                     signal: ctx.signal,
                     timeout: 30_000,

@@ -101,7 +101,9 @@
         "entitlements": "./entitlements.mac.plist",
         "extendInfo": {
             "NSDocumentsFolderUsageDescription": "Application requests access to the user's Documents folder.",
-            "NSDownloadsFolderUsageDescription": "Application requests access to the user's Downloads folder."
+            "NSDownloadsFolderUsageDescription": "Application requests access to the user's Downloads folder.",
+            "NSCameraUsageDescription": "AigcPanel uses the camera to capture digital human avatar photos and videos.",
+            "NSMicrophoneUsageDescription": "AigcPanel uses the microphone to record audio while capturing digital human avatar videos."
         },
         "type": "development",
         "notarize": false,

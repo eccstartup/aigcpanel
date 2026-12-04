@@ -15,9 +15,10 @@ import type {
     ApiProviderDefinition,
 } from "../types";
 import { paramString, truncate } from "../util";
-import { requireSecret } from "./common";
+import { customBaseUrl, requireSecret } from "./common";
 
 const BASE_URL = "https://api.hedra.com/v3";
+const apiBase = (config: ApiConfig): string => customBaseUrl(config, BASE_URL);
 const MODEL = "hedra-character-3";
 
 const headers = (ctx: ApiCallContext): Record<string, string> => ({
@@ -37,7 +38,7 @@ const upload = async (
     appendFile(form, "file", file, { contentType: mime });
     const res = await httpJson({
         method: "POST",
-        url: BASE_URL + "/files",
+        url: apiBase(ctx.config) + "/files",
         headers: {
             Authorization: `Bearer ${requireSecret(
                 ctx,
@@ -105,10 +106,11 @@ const createJob = async (ctx: ApiCallContext, data: any): Promise<string> => {
     const audioUrl = await upload(ctx, sound, ctx.media.audioMime(sound));
     const res = await httpJson({
         method: "POST",
-        url: BASE_URL + "/models/" + MODEL,
+        url: apiBase(ctx.config) + "/models/" + MODEL,
         headers: headers(ctx),
         data: {
             input: {
+                prompt: String(data?.prompt || "A person speaking naturally"),
                 start_image: { source: "url", url: imageUrl },
                 audio: { source: "url", url: audioUrl },
                 resolution: paramString(data, "resolution", "720p"),
@@ -132,7 +134,7 @@ const waitJob = async (ctx: ApiCallContext, jobId: string): Promise<string> => {
         async () => {
             const res = await httpJson({
                 method: "GET",
-                url: BASE_URL + "/jobs/" + encodeURIComponent(jobId),
+                url: apiBase(ctx.config) + "/jobs/" + encodeURIComponent(jobId),
                 headers: headers(ctx),
                 signal: ctx.signal,
                 timeout: 60_000,
@@ -186,8 +188,7 @@ const hedra: ApiProviderDefinition = {
     titleKey: "apiProvider.hedra.title",
     descriptionKey: "apiProvider.hedra.desc",
     group: "global",
-    docsUrl:
-        "https://www.hedra.com/docs/pages/developer/getting_started/quickstart",
+    docsUrl: "https://www.hedra.com/docs/api-reference/v3",
     accent: "#EC4899",
     fields: [
         {
@@ -203,6 +204,13 @@ const hedra: ApiProviderDefinition = {
             type: "password",
             secret: true,
             required: true,
+        },
+        {
+            name: "baseUrl",
+            titleKey: "apiField.baseUrl",
+            type: "input",
+            placeholder: BASE_URL,
+            helpKey: "apiField.baseUrlHelp",
         },
     ],
     capabilities: [

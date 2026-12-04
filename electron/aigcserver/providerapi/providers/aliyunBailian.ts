@@ -7,31 +7,74 @@ import type {
     ApiProviderDefinition,
     ApiVoiceOption,
 } from "../types";
-import { paramBool, paramNumber, paramString, truncate } from "../util";
+import { paramBool, paramString, truncate } from "../util";
 import {
     ensureUrl,
     pickImageInput,
     requireSecret,
+    splitTextRecords,
     voiceOptions,
 } from "./common";
 
-const BASE_URL = "https://dashscope.aliyuncs.com";
 const TTS_URL = "/api/v1/services/aigc/multimodal-generation/generation";
 const CLONE_URL = "/api/v1/services/audio/tts/customization";
 const VIDEO_URL = "/api/v1/services/aigc/video-generation/video-synthesis";
+const IMAGE_URL = "/api/v1/services/aigc/text2image/image-synthesis";
 const DEFAULT_TTS_MODEL = "qwen3-tts-flash";
 const DEFAULT_VIDEO_MODEL = "wan2.5-t2v-preview";
+const DEFAULT_IMAGE_MODEL = "wanx2.1-t2i-turbo";
 
-const headers = (ctx: ApiCallContext): Record<string, string> => {
-    const result: Record<string, string> = {
-        Authorization: `Bearer ${requireSecret(ctx, "apiKey")}`,
-        "Content-Type": "application/json",
-    };
-    if (ctx.config.workspaceId) {
-        result["X-DashScope-WorkSpace"] = String(ctx.config.workspaceId);
-    }
-    return result;
+const REGION_IDS = new Set([
+    "cn-beijing",
+    "ap-southeast-1",
+    "ap-northeast-1",
+    "eu-central-1",
+    "us-east-1",
+    "cn-hongkong",
+]);
+
+/** 共享域名只在北京、新加坡、香港提供；其余地域必须使用空间专属域名。 */
+const SHARED_HOSTS: Record<string, string> = {
+    "cn-beijing": "https://dashscope.aliyuncs.com",
+    "ap-southeast-1": "https://dashscope-intl.aliyuncs.com",
+    "cn-hongkong": "https://cn-hongkong.dashscope.aliyuncs.com",
 };
+
+const regionId = (config: ApiConfig): string => {
+    const value = String(config.region || "").trim();
+    return REGION_IDS.has(value) ? value : "cn-beijing";
+};
+
+const workspaceId = (config: ApiConfig): string => {
+    const value = String(config.workspaceId || "").trim();
+    return /^[A-Za-z0-9][A-Za-z0-9-]{0,62}$/.test(value) ? value : "";
+};
+
+const baseUrl = (config: ApiConfig): string => {
+    const custom = String(config.baseUrl || "").trim();
+    if (/^https?:\/\//i.test(custom)) {
+        return custom
+            .replace(/\/+$/, "")
+            .replace(/\/(?:api|compatible-mode)\/v1$/i, "");
+    }
+    const region = regionId(config);
+    const workspace = workspaceId(config);
+    if (workspace) {
+        return `https://${workspace}.${region}.maas.aliyuncs.com`;
+    }
+    const shared = SHARED_HOSTS[region];
+    if (!shared) {
+        throw new ApiError("config", {
+            message: t("apiError.workspaceRequired"),
+        });
+    }
+    return shared;
+};
+
+const headers = (ctx: ApiCallContext): Record<string, string> => ({
+    Authorization: `Bearer ${requireSecret(ctx, "apiKey")}`,
+    "Content-Type": "application/json",
+});
 
 const builtinVoices = (): ApiVoiceOption[] => [
     { value: "Cherry", label: t("apiVoice.aliyun.cherry") },
@@ -61,33 +104,6 @@ const ttsParams = (config: ApiConfig): ApiParamDef[] => [
         titleKey: "apiParam.model",
         type: "input",
         defaultValue: config.ttsModel || DEFAULT_TTS_MODEL,
-    },
-    {
-        name: "speed",
-        titleKey: "apiParam.speed",
-        type: "inputNumber",
-        defaultValue: 1,
-        min: 0.5,
-        max: 2,
-        step: 0.1,
-    },
-    {
-        name: "volume",
-        titleKey: "apiParam.volume",
-        type: "inputNumber",
-        defaultValue: 50,
-        min: 0,
-        max: 100,
-        step: 1,
-    },
-    {
-        name: "pitch",
-        titleKey: "apiParam.pitch",
-        type: "inputNumber",
-        defaultValue: 1,
-        min: 0.5,
-        max: 2,
-        step: 0.1,
     },
 ];
 
@@ -130,7 +146,7 @@ const synthesize = async (
     }
     const res = await httpJson({
         method: "POST",
-        url: BASE_URL + TTS_URL,
+        url: baseUrl(ctx.config) + TTS_URL,
         headers: headers(ctx),
         data: {
             model: paramString(
@@ -142,11 +158,6 @@ const synthesize = async (
                 text,
                 voice,
                 language_type: "Chinese",
-            },
-            parameters: {
-                rate: paramNumber(data, "speed", 1, 0.5, 2),
-                volume: paramNumber(data, "volume", 50, 0, 100),
-                pitch: paramNumber(data, "pitch", 1, 0.5, 2),
             },
         },
         signal: ctx.signal,
@@ -177,7 +188,7 @@ const cloneVoice = async (
     const dataUri = await ctx.media.fileToDataUri(audio, "audio/mpeg");
     const res = await httpJson({
         method: "POST",
-        url: BASE_URL + CLONE_URL,
+        url: baseUrl(ctx.config) + CLONE_URL,
         headers: headers(ctx),
         data: {
             model: "qwen-voice-enrollment",
@@ -283,7 +294,7 @@ const createVideo = async (ctx: ApiCallContext, data: any): Promise<string> => {
     }
     const res = await httpJson({
         method: "POST",
-        url: BASE_URL + VIDEO_URL,
+        url: baseUrl(ctx.config) + VIDEO_URL,
         headers: {
             ...headers(ctx),
             "X-DashScope-Async": "enable",
@@ -309,15 +320,19 @@ const createVideo = async (ctx: ApiCallContext, data: any): Promise<string> => {
     return String(taskId);
 };
 
-const waitVideo = async (
+const waitTask = async (
     ctx: ApiCallContext,
     taskId: string,
+    kind: "video" | "image",
 ): Promise<string> => {
     const url = await poll(
         async () => {
             const res = await httpJson({
                 method: "GET",
-                url: BASE_URL + "/api/v1/tasks/" + encodeURIComponent(taskId),
+                url:
+                    baseUrl(ctx.config) +
+                    "/api/v1/tasks/" +
+                    encodeURIComponent(taskId),
                 headers: headers(ctx),
                 signal: ctx.signal,
                 timeout: 60_000,
@@ -332,6 +347,12 @@ const waitVideo = async (
             if (status !== "SUCCEEDED") {
                 return null;
             }
+            if (kind === "image") {
+                const results = Array.isArray(res?.output?.results)
+                    ? res.output.results
+                    : [];
+                return results[0]?.url || null;
+            }
             return res?.output?.video_url || null;
         },
         {
@@ -340,10 +361,218 @@ const waitVideo = async (
             signal: ctx.signal,
         },
     );
-    return await downloadToTemp(ensureUrl(url, "video"), "mp4", {
+    return await downloadToTemp(
+        ensureUrl(url, kind),
+        kind === "video" ? "mp4" : "png",
+        {
+            signal: ctx.signal,
+            maxBytes:
+                kind === "video"
+                    ? 1024 * 1024 * 1024
+                    : 200 * 1024 * 1024,
+        },
+    );
+};
+
+const waitVideo = async (
+    ctx: ApiCallContext,
+    taskId: string,
+): Promise<string> => {
+    return await waitTask(ctx, taskId, "video");
+};
+
+const imageParams = (config: ApiConfig): ApiParamDef[] => [
+    {
+        name: "prompt",
+        titleKey: "apiParam.prompt",
+        type: "textarea",
+        placeholder: t("apiParam.imagePromptPlaceholder"),
+        required: true,
+    },
+    {
+        name: "model",
+        titleKey: "apiParam.model",
+        type: "input",
+        defaultValue: config.imageModel || DEFAULT_IMAGE_MODEL,
+    },
+    {
+        name: "size",
+        titleKey: "apiParam.size",
+        type: "select",
+        defaultValue: "1024*1024",
+        options: [
+            { value: "1024*1024", labelKey: "apiOption.sizeSmallSquare" },
+            { value: "1280*720", labelKey: "apiOption.size16x9" },
+            { value: "720*1280", labelKey: "apiOption.size9x16" },
+        ],
+    },
+    {
+        name: "negativePrompt",
+        titleKey: "apiParam.negativePrompt",
+        type: "input",
+        placeholder: t("apiParam.negativePromptPlaceholder"),
+    },
+    {
+        name: "promptExtend",
+        titleKey: "apiParam.promptExtend",
+        type: "switch",
+        defaultValue: true,
+    },
+    {
+        name: "watermark",
+        titleKey: "apiParam.watermark",
+        type: "switch",
+        defaultValue: false,
+    },
+    {
+        name: "seed",
+        titleKey: "apiParam.seed",
+        type: "inputNumber",
+        min: 0,
+        max: 2147483647,
+        opt: ["seed"],
+    },
+];
+
+const createImage = async (
+    ctx: ApiCallContext,
+    data: any,
+): Promise<string> => {
+    const prompt = String(data?.prompt || "").trim();
+    if (!prompt) {
+        throw new ApiError("config", {
+            message: t("apiError.promptRequired"),
+        });
+    }
+    const parameters: any = {
+        size: paramString(data, "size", "1024*1024"),
+        n: 1,
+        prompt_extend: paramBool(data, "promptExtend", true),
+        watermark: paramBool(data, "watermark", false),
+    };
+    const negativePrompt = paramString(data, "negativePrompt", "").trim();
+    if (negativePrompt) {
+        parameters.negative_prompt = negativePrompt;
+    }
+    const seed = Number(data?.param?.seed);
+    if (Number.isFinite(seed) && seed >= 0) {
+        parameters.seed = Math.round(seed);
+    }
+    const res = await httpJson({
+        method: "POST",
+        url: baseUrl(ctx.config) + IMAGE_URL,
+        headers: {
+            ...headers(ctx),
+            "X-DashScope-Async": "enable",
+        },
+        data: {
+            model: paramString(
+                data,
+                "model",
+                ctx.config.imageModel || DEFAULT_IMAGE_MODEL,
+            ),
+            input: { prompt },
+            parameters,
+        },
         signal: ctx.signal,
-        maxBytes: 1024 * 1024 * 1024,
+        timeout: 180_000,
     });
+    const taskId = res?.output?.task_id;
+    if (!taskId) {
+        throw new ApiError("vendor", {
+            detail: truncate(JSON.stringify(res)),
+        });
+    }
+    return String(taskId);
+};
+
+const asrParams = (config: ApiConfig): ApiParamDef[] => [
+    {
+        name: "model",
+        titleKey: "apiParam.model",
+        type: "input",
+        defaultValue: config.asrModel || "qwen3-asr-flash",
+    },
+    {
+        name: "language",
+        titleKey: "apiParam.language",
+        type: "input",
+        placeholder: t("apiParam.languagePlaceholder"),
+    },
+];
+
+const transcribe = async (
+    ctx: ApiCallContext,
+    data: any,
+): Promise<{ records: any[] }> => {
+    const audio = String(data?.audio || "");
+    if (!audio) {
+        throw new ApiError("config", {
+            message: t("apiError.audioRequired"),
+        });
+    }
+    // qwen3-asr-flash：Base64 ≤10MB、音频 ≤5 分钟，且不返回时间戳。
+    const file = await ctx.media.prepareAudio(audio, {
+        maxSeconds: 300,
+        maxBytes: 7 * 1024 * 1024,
+    });
+    const language = paramString(data, "language", "").trim();
+    const asrOptions: any = { enable_itn: true };
+    if (language && language !== "auto") {
+        asrOptions.language = language;
+    }
+    const res = await httpJson({
+        method: "POST",
+        url: baseUrl(ctx.config) + "/compatible-mode/v1/chat/completions",
+        headers: headers(ctx),
+        data: {
+            model: paramString(
+                data,
+                "model",
+                ctx.config.asrModel || "qwen3-asr-flash",
+            ),
+            messages: [
+                {
+                    role: "user",
+                    content: [
+                        {
+                            type: "input_audio",
+                            input_audio: {
+                                data: ctx.media.fileToDataUri(
+                                    file,
+                                    "audio/mpeg",
+                                ),
+                            },
+                        },
+                    ],
+                },
+            ],
+            stream: false,
+            asr_options: asrOptions,
+        },
+        signal: ctx.signal,
+        timeout: 600_000,
+    });
+    const content = res?.choices?.[0]?.message?.content;
+    let text = "";
+    if (typeof content === "string") {
+        text = content;
+    } else if (Array.isArray(content)) {
+        text = content
+            .map((item: any) =>
+                typeof item === "string" ? item : item?.text || "",
+            )
+            .join("");
+    }
+    text = text.trim();
+    if (!text) {
+        throw new ApiError("vendor", {
+            detail: truncate(JSON.stringify(res)),
+        });
+    }
+    const duration = await ctx.media.probeDuration(file);
+    const records = splitTextRecords(text, Math.round(duration * 1000));
+    return { records };
 };
 
 const aliyunBailian: ApiProviderDefinition = {
@@ -362,6 +591,47 @@ const aliyunBailian: ApiProviderDefinition = {
             required: true,
             placeholderKey: "apiField.apiKeyPlaceholder",
             helpKey: "apiProvider.aliyunBailian.keyHelp",
+        },
+        {
+            name: "baseUrl",
+            titleKey: "apiField.baseUrl",
+            type: "input",
+            placeholder: "https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com",
+            helpKey: "apiField.baseUrlHelp",
+        },
+        {
+            name: "region",
+            titleKey: "apiField.region",
+            type: "select",
+            defaultValue: "cn-beijing",
+            advanced: true,
+            options: [
+                {
+                    value: "cn-beijing",
+                    labelKey: "apiOption.bailianRegionBeijing",
+                },
+                {
+                    value: "ap-southeast-1",
+                    labelKey: "apiOption.bailianRegionSingapore",
+                },
+                {
+                    value: "ap-northeast-1",
+                    labelKey: "apiOption.bailianRegionTokyo",
+                },
+                {
+                    value: "eu-central-1",
+                    labelKey: "apiOption.bailianRegionFrankfurt",
+                },
+                {
+                    value: "us-east-1",
+                    labelKey: "apiOption.bailianRegionUs",
+                },
+                {
+                    value: "cn-hongkong",
+                    labelKey: "apiOption.bailianRegionHongKong",
+                },
+            ],
+            helpKey: "apiProvider.aliyunBailian.regionHelp",
         },
         {
             name: "workspaceId",
@@ -389,6 +659,20 @@ const aliyunBailian: ApiProviderDefinition = {
             titleKey: "apiField.defaultVideoModel",
             type: "input",
             defaultValue: DEFAULT_VIDEO_MODEL,
+            advanced: true,
+        },
+        {
+            name: "imageModel",
+            titleKey: "apiField.defaultImageModel",
+            type: "input",
+            defaultValue: DEFAULT_IMAGE_MODEL,
+            advanced: true,
+        },
+        {
+            name: "asrModel",
+            titleKey: "apiField.defaultAsrModel",
+            type: "input",
+            defaultValue: "qwen3-asr-flash",
             advanced: true,
         },
     ],
@@ -468,6 +752,21 @@ const aliyunBailian: ApiProviderDefinition = {
                 const taskId = await createVideo(ctx, data);
                 return await waitVideo(ctx, taskId);
             },
+        },
+        {
+            function: "textToImage",
+            titleKey: "apiCapability.textToImage",
+            params: imageParams,
+            run: async (ctx, data) => {
+                const taskId = await createImage(ctx, data);
+                return await waitTask(ctx, taskId, "image");
+            },
+        },
+        {
+            function: "asr",
+            titleKey: "apiCapability.asr",
+            params: asrParams,
+            run: async (ctx, data) => await transcribe(ctx, data),
         },
     ],
 };
