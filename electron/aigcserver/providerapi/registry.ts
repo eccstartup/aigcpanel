@@ -29,6 +29,7 @@ import siliconflow from "./providers/siliconflow";
 import stability from "./providers/stability";
 import bfl from "./providers/bfl";
 import fal from "./providers/fal";
+import custom from "./providers/custom";
 import mock from "./providers/mock";
 
 const definitions: ApiProviderDefinition[] = [
@@ -49,6 +50,7 @@ const definitions: ApiProviderDefinition[] = [
     stability,
     bfl,
     fal,
+    custom,
     mock,
 ];
 
@@ -234,7 +236,12 @@ export const listManifests = (option?: {
 }): ApiProviderManifest[] => {
     const includeDev =
         option?.includeDev === undefined ? isDev : option.includeDev;
-    const order: Record<string, number> = { cn: 0, global: 1, dev: 2 };
+    const order: Record<string, number> = {
+        cn: 0,
+        global: 1,
+        custom: 2,
+        dev: 3,
+    };
     return definitions
         .filter((item) => includeDev || !item.devOnly)
         .sort((a, b) => {

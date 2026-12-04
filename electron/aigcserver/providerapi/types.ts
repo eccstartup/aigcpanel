@@ -11,7 +11,7 @@
  * - 所有面向用户的 title / description / 参数标题都由注册表统一翻译。
  */
 
-export type ApiProviderGroup = "cn" | "global" | "dev";
+export type ApiProviderGroup = "cn" | "global" | "custom" | "dev";
 
 export type ApiFieldType =
     "input" | "password" | "select" | "switch" | "inputNumber";

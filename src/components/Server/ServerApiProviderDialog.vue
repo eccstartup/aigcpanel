@@ -96,6 +96,7 @@ const groups = computed(() => {
     const definitions = [
         { key: "cn", label: t("apiProvider.groupCn") },
         { key: "global", label: t("apiProvider.groupGlobal") },
+        { key: "custom", label: t("apiProvider.groupCustom") },
         { key: "dev", label: t("apiProvider.groupDev") },
     ];
     return definitions

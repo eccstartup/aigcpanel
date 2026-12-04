@@ -46,7 +46,7 @@ declare type ApiProviderManifestView = {
     id: string;
     title: string;
     description: string;
-    group: "cn" | "global" | "dev";
+    group: "cn" | "global" | "custom" | "dev";
     docsUrl: string;
     accent?: string;
     fields: ApiProviderFieldView[];
