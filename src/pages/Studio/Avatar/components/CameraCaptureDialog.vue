@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref } from "vue";
+import { nextTick, onBeforeUnmount, ref } from "vue";
 import { t } from "../../../../lang";
 import VideoPlayer from "../../../../components/common/VideoPlayer.vue";
 
@@ -24,6 +24,8 @@ const resultMode = ref<CaptureMode>("video");
 
 let chunks: Blob[] = [];
 let timer: ReturnType<typeof setInterval> | null = null;
+// 每次打开/关闭递增，用于丢弃已被取消的 getUserMedia 回调
+let cameraSeq = 0;
 
 const emit = defineEmits({
     select: (path: string) => true,
@@ -37,6 +39,7 @@ const clearTimer = () => {
 };
 
 const stopStream = () => {
+    cameraSeq += 1;
     clearTimer();
     const rec = recorder.value;
     recorder.value = null;
@@ -76,6 +79,7 @@ const startCamera = async () => {
     errorMsg.value = "";
     phase.value = "live";
     stopStream();
+    const seq = ++cameraSeq;
     try {
         if (!navigator.mediaDevices?.getUserMedia) {
             throw new Error(t("camera.unsupported"));
@@ -94,13 +98,24 @@ const startCamera = async () => {
                       }
                     : false,
         });
+        // 授权期间用户可能已经关闭弹窗，此时不要再占用摄像头
+        if (seq !== cameraSeq || !visible.value) {
+            media.getTracks().forEach((track) => track.stop());
+            return;
+        }
         stream.value = media;
         await nextTick();
+        if (seq !== cameraSeq || !visible.value) {
+            return;
+        }
         if (videoEl.value) {
             videoEl.value.srcObject = media;
             await videoEl.value.play().catch(() => undefined);
         }
     } catch (e: any) {
+        if (seq !== cameraSeq) {
+            return;
+        }
         const detail = String(e?.message || e || "");
         errorMsg.value = /NotAllowed|Permission|denied/i.test(detail)
             ? t("camera.permissionDenied")
@@ -118,6 +133,8 @@ const saveBlob = async (blob: Blob, ext: string) => {
         resultUrl.value = "file://" + path;
         resultMode.value = mode.value;
         phase.value = "result";
+        // 已拿到结果，关闭摄像头，只在预览页展示
+        stopStream();
     } catch (e: any) {
         errorMsg.value = t("camera.saveFailed") + ": " + String(e);
     } finally {
@@ -240,6 +257,7 @@ const confirm = async () => {
         return;
     }
     resultPath.value = "";
+    stopStream();
     emit("select", path);
     visible.value = false;
 };
@@ -253,6 +271,7 @@ const open = async (value: CaptureMode) => {
 };
 
 const close = async () => {
+    stopStream();
     visible.value = false;
 };
 
@@ -266,7 +285,12 @@ const onVisibleChange = async (value: boolean) => {
     phase.value = "live";
 };
 
-defineExpose({ open });
+onBeforeUnmount(() => {
+    stopStream();
+    dropResult();
+});
+
+defineExpose({ open, close });
 </script>
 
 <template>

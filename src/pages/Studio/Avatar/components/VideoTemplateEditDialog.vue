@@ -26,6 +26,8 @@ const cameraDialog = ref<InstanceType<typeof CameraCaptureDialog> | null>(null);
 const onVisibleChange = (v: boolean) => {
     if (!v) {
         videoPlayer.value?.pause?.();
+        // 关闭整个编辑弹窗时一并释放摄像头
+        cameraDialog.value?.close?.();
     }
 };
 
