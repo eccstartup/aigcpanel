@@ -186,6 +186,19 @@ Call a model function. Returns a `taskId` asynchronously.
 }
 ```
 
+**Example (speech recognition):**
+
+```json
+{
+  "server": "aigcpanel-server-funasr|2.0.1",
+  "function": "asr",
+  "param": {
+    "audio": "/path/to/audio.wav",
+    "param": { "language": "zh" }
+  }
+}
+```
+
 **Example (ComfyUI workflow):**
 
 ```json
@@ -262,6 +275,34 @@ Query the task result with long polling (about 60 seconds; returns `pending` on 
 
 ```json
 { "code": 0, "data": { "status": "error", "error": "reason" } }
+```
+
+**Speech recognition result:**
+
+For a successful `asr` task, `data.data` holds the per-sentence `records`. The two pairs of `start`/`end` differ: the outer ones are the task start/end in Unix milliseconds; inside `records` they are positions in the audio, also in **milliseconds** (model services report seconds; the app converts when the result comes in).
+
+```json
+{
+  "code": 0,
+  "data": {
+    "status": "success",
+    "result": {
+      "code": 0,
+      "msg": "ok",
+      "data": {
+        "type": "success",
+        "start": 1714300000000,
+        "end": 1714300005000,
+        "data": {
+          "records": [
+            { "start": 0, "end": 3240, "text": "Hello, welcome to AIGCPanel" }
+          ],
+          "percent": 100
+        }
+      }
+    }
+  }
+}
 ```
 
 **Response example (paused, waiting for confirmation):**
@@ -572,28 +613,7 @@ Delete test workflows (names starting with `_test_` or equal to the default new-
 
 ---
 
-### Live
-
-#### POST /api/live/tts
-
-Synthesize text with a live voice and return the local absolute path of the audio.
-
-**Request body:**
-
-| Field | Type | Description |
-|-------|------|-------------|
-| voiceId | string/number | Live voice ID (required) |
-| text | string | Text to synthesize (required) |
-
-**Response example:**
-
-```json
-{ "code": 0, "data": { "url": "/path/to/output.wav" } }
-```
-
-Returns 404 `VoiceNotFound` when the voice does not exist.
-
----
+{{LIVE_API_DOC}}
 
 ### Documentation
 

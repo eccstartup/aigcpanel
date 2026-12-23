@@ -3,6 +3,8 @@ import { t } from "../lang";
 import { SoundGenerateReplaceContent } from "../pages/Studio/Sound/components/config/replaceContent";
 import { TaskBiz } from "../service/TaskService";
 import { useServerStore } from "../store/modules/server";
+import { EnumServerType } from "../types/Server";
+import { asrRecordsFromCache, asrRecordsFromSeconds } from "./asr";
 
 const serverStore = useServerStore();
 
@@ -29,8 +31,10 @@ export const serverSoundAsr = async (
         },
         option,
     ) as ServerCallOptionType;
+    const server = await serverStore.getByKey(soundAsr.serverKey);
+    const isApiServer = server?.type === EnumServerType.API;
     if (option.cache) {
-        const cacheRecords = await $mapi.file.cacheGet<any[]>({
+        const cacheRecords = await $mapi.file.cacheGet<any>({
             soundAsr,
             audio,
         });
@@ -39,11 +43,10 @@ export const serverSoundAsr = async (
                 type: "success",
                 start: 0,
                 end: 0,
-                records: cacheRecords,
+                records: asrRecordsFromCache(cacheRecords, isApiServer),
             };
         }
     }
-    const server = await serverStore.getByKey(soundAsr.serverKey);
     if (!server) {
         throw `SoundAsr server not found: ${soundAsr.serverKey}`;
     }
@@ -61,7 +64,12 @@ export const serverSoundAsr = async (
     if (res.code) {
         throw res.msg || "SoundAsr run fail";
     }
-    const ret = {
+    const ret: {
+        type: string;
+        start: number;
+        end: number;
+        records: any[];
+    } = {
         type: res.data.type,
         start: 0,
         end: 0,
@@ -71,11 +79,21 @@ export const serverSoundAsr = async (
         case "success":
             ret.start = res.data.start;
             ret.end = res.data.end;
-            ret.records = res.data.data.records || [];
+            // Cloud API adapters already return milliseconds. Local model
+            // services still report seconds, so only those need converting.
+            ret.records = isApiServer
+                ? res.data.data.records || []
+                : asrRecordsFromSeconds(res.data.data.records || []);
             if (!ret.records || !ret.records.length) {
                 throw t("error.soundAsrResultEmpty");
             }
-            await $mapi.file.cacheSet({ soundAsr, audio }, ret.records);
+            await $mapi.file.cacheSet(
+                { soundAsr, audio },
+                {
+                    unit: "ms",
+                    records: ret.records,
+                },
+            );
             break;
         case "retry":
             break;
@@ -233,6 +251,7 @@ export const serverTextToImage = async (
     const res = await serverStore.call(serverInfo, "textToImage", {
         id: serverStore.generateTaskId(biz, bizId),
         result: result,
+        comfyuiName: textToImage.comfyuiName,
         param: textToImage.param,
         prompt: prompt,
     });
@@ -307,6 +326,7 @@ export const serverImageToImage = async (
     const res = await serverStore.call(serverInfo, "imageToImage", {
         id: serverStore.generateTaskId(biz, bizId),
         result: result,
+        comfyuiName: imageToImage.comfyuiName,
         param: imageToImage.param,
         prompt: prompt,
         image: image,
@@ -377,6 +397,7 @@ export const serverTextToVideo = async (
     const res = await serverStore.call(serverInfo, "textToVideo", {
         id: serverStore.generateTaskId(biz, bizId),
         result: result,
+        comfyuiName: textToVideo.comfyuiName,
         param: textToVideo.param,
         prompt: prompt,
     });
@@ -451,6 +472,7 @@ export const serverImageToVideo = async (
     const res = await serverStore.call(serverInfo, "imageToVideo", {
         id: serverStore.generateTaskId(biz, bizId),
         result: result,
+        comfyuiName: imageToVideo.comfyuiName,
         param: imageToVideo.param,
         prompt: prompt,
         images: images,

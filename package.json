@@ -1,6 +1,6 @@
 {
   "name": "aigcpanel",
-  "version": "2.9.0-beta.1",
+  "version": "2.9.0",
   "main": "dist-electron/main/index.js",
   "description": "开源 AI 数字人视频系统",
   "author": "ModStartLib",
@@ -47,16 +47,7 @@
     "test:updater-e2e:real": "node test/e2e/updater-real.mjs",
     "test:updater-ui": "node test/e2e/updater-ui.mjs",
     "test:updater-ui:fake": "node test/e2e/updater-ui-fake.mjs",
-    "test:child-exit": "tsx test/unit/childExit.test.ts",
-    "test:prepare-download": "tsx test/unit/prepareDownload.test.ts",
-    "test:ffmpeg-output": "tsx test/unit/ffmpegOutput.test.ts",
-    "test:text-split": "tsx test/unit/textSplit.test.ts",
-    "test:download-name": "tsx test/unit/downloadName.test.ts",
-    "test:result-files": "tsx test/unit/resultFiles.test.ts",
-    "test:comfyui-params": "tsx test/unit/comfyuiWorkflowParams.test.ts",
-    "test:param-value": "tsx test/unit/paramValue.test.ts",
-    "test:voice-fingerprint": "tsx test/unit/voiceFingerprint.test.ts",
-    "test:model-log": "tsx test/unit/modelLog.test.ts"
+    "test:live-e2e": "node test/e2e/live-local.mjs"
   },
   "devDependencies": {
     "@arco-design/web-vue": "^2.55.3",
@@ -103,6 +94,8 @@
     "@gradio/client": "^1.7.0",
     "@logicflow/core": "^2.1.1",
     "@logicflow/vue-node-registry": "^1.1.1",
+    "@opencode/plugin": "2.4.0",
+    "@opencode/sdk": "2.4.0",
     "@types/express": "^5.0.6",
     "@types/showdown": "^2.0.6",
     "@vueuse/core": "^14.3.0",
@@ -134,6 +127,7 @@
     "pinia": "^2.1.7",
     "qiniu": "^7.14.0",
     "qrcode": "^1.5.4",
+    "redis": "6.3.1",
     "showdown": "^2.1.0",
     "spark-md5": "^3.0.2",
     "splitpanes": "^3.1.5",

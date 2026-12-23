@@ -248,6 +248,7 @@ const buildModelConfig = (
                     serverVersion,
                     type: "TextToImage",
                     serverKey: `${serverName}|${serverVersion}`,
+                    comfyuiName: param?.comfyuiName || "",
                     param: param?.param || {},
                 },
             };
@@ -261,6 +262,7 @@ const buildModelConfig = (
                     serverVersion,
                     type: "ImageToImage",
                     serverKey: `${serverName}|${serverVersion}`,
+                    comfyuiName: param?.comfyuiName || "",
                     param: param?.param || {},
                 },
             };
@@ -273,6 +275,7 @@ const buildModelConfig = (
                     serverVersion,
                     type: "TextToVideo",
                     serverKey: `${serverName}|${serverVersion}`,
+                    comfyuiName: param?.comfyuiName || "",
                     param: param?.param || {},
                 },
             };
@@ -286,6 +289,7 @@ const buildModelConfig = (
                     serverVersion,
                     type: "ImageToVideo",
                     serverKey: `${serverName}|${serverVersion}`,
+                    comfyuiName: param?.comfyuiName || "",
                     param: param?.param || {},
                 },
             };
