@@ -7,6 +7,11 @@ export type OpenCodeAgentProvider = {
     apiPath: string;
     apiKey: string;
     modelId: string;
+    routerplus?: {
+        providerId: string;
+        endpointId: string;
+        params?: Record<string, string>;
+    };
 };
 
 export type OpenCodeAgentFormItem = {

@@ -2,6 +2,7 @@ import { t } from "../../config/lang";
 import { isDev } from "../../lib/env";
 import { ApiError } from "./http";
 import type {
+    ApiCapabilityDef,
     ApiCapabilityFunction,
     ApiConfig,
     ApiFunctionDef,
@@ -30,6 +31,7 @@ import stability from "./providers/stability";
 import bfl from "./providers/bfl";
 import fal from "./providers/fal";
 import custom from "./providers/custom";
+import routerplus from "./providers/routerplus";
 import mock from "./providers/mock";
 
 const definitions: ApiProviderDefinition[] = [
@@ -51,6 +53,7 @@ const definitions: ApiProviderDefinition[] = [
     bfl,
     fal,
     custom,
+    routerplus,
     mock,
 ];
 
@@ -167,6 +170,18 @@ export const resolveConfig = (
     return result;
 };
 
+export const resolveCapabilities = (
+    provider: ApiProviderDefinition,
+    config: ApiConfig,
+): ApiCapabilityDef[] => {
+    if (provider.capabilitiesFor) {
+        return provider.capabilitiesFor(
+            resolveConfig(provider, config || { provider: provider.id }),
+        );
+    }
+    return provider.capabilities;
+};
+
 export const buildFunctions = (
     provider: ApiProviderDefinition,
     config: ApiConfig,
@@ -176,7 +191,7 @@ export const buildFunctions = (
         config || { provider: provider.id },
     );
     const result: { [fn: string]: ApiFunctionDef } = {};
-    for (const capability of provider.capabilities) {
+    for (const capability of resolveCapabilities(provider, resolved)) {
         result[capability.function] = {
             title: t(capability.titleKey),
             content: "",

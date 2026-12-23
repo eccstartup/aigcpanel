@@ -1,4 +1,5 @@
 import { t } from "../../lang";
+import { resolveRouterPlusConnection } from "../../lib/routerplusConnection";
 
 import ZhinaoProviderLogo from "./assets/image/models/360.png";
 import HunyuanProviderLogo from "./assets/image/models/hunyuan.png";
@@ -87,6 +88,22 @@ export function getProviderLogo(providerId: string) {
 }
 
 export function getProviderUrl(provider: Provider) {
+    if (provider.type === "routerplus") {
+        try {
+            if (!provider.routerplus) {
+                return "";
+            }
+            return resolveRouterPlusConnection({
+                providerId: provider.routerplus.providerId,
+                endpointId: provider.routerplus.endpointId,
+                apiKey: provider.data.apiKey || "",
+                modelId: provider.data.models[0]?.id || "",
+                params: provider.routerplus.params || {},
+            }).url;
+        } catch (e) {
+            return "";
+        }
+    }
     return ModelProvider.apiUrl(
         provider.type,
         provider.apiUrl,

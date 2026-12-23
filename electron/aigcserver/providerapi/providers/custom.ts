@@ -91,7 +91,7 @@ const firstImageItem = (res: any): any => {
     return res;
 };
 
-const saveImageResult = async (
+export const saveImageResult = async (
     ctx: ApiCallContext,
     res: any,
 ): Promise<string> => {

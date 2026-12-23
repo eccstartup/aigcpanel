@@ -1,6 +1,13 @@
 import { t } from "../../lang";
 
-export type ProviderType = "openai"; // | 'anthropic' | 'gemini' | 'qwenlm' | 'azure-openai'
+export type ProviderType = "openai" | "routerplus";
+
+/** Connection info when the provider is backed by the routerplus catalog. */
+export type RouterPlusProviderConfig = {
+    providerId: string;
+    endpointId: string;
+    params?: Record<string, string>;
+};
 
 /** 模型类型：text 文本大模型 */
 export type ModelType = "text";
@@ -70,6 +77,8 @@ export type Provider = {
         models: Model[];
         enabled: boolean;
     };
+    /** Present when `type === "routerplus"` (catalog connection). */
+    routerplus?: RouterPlusProviderConfig;
     runtime?: {};
 };
 

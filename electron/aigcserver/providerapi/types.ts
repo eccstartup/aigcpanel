@@ -156,6 +156,12 @@ export type ApiProviderDefinition = {
     accent?: string;
     fields: ApiProviderFieldDef[];
     capabilities: ApiCapabilityDef[];
+    /**
+     * Optional per-config capability list. Used by catalog providers
+     * (e.g. routerplus) where the selectable endpoint decides which family
+     * the record supports.
+     */
+    capabilitiesFor?: (config: ApiConfig) => ApiCapabilityDef[];
     devOnly?: boolean;
 };
 

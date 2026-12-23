@@ -727,6 +727,7 @@ defineExpose({
                         v-else-if="field.type === 'select'"
                         v-model="form[field.name]"
                         :options="field.options || []"
+                        :allow-search="(field.options || []).length > 12"
                     />
                     <a-switch
                         v-else-if="field.type === 'switch'"
@@ -790,6 +791,9 @@ defineExpose({
                                 v-else-if="field.type === 'select'"
                                 v-model="form[field.name]"
                                 :options="field.options || []"
+                                :allow-search="
+                                    (field.options || []).length > 12
+                                "
                             />
                             <a-switch
                                 v-else-if="field.type === 'switch'"

@@ -9,6 +9,7 @@ import { getProviderUrl } from "./providers";
 import ModelAddDialog from "./components/ModelAddDialog.vue";
 import ModelEditDialog from "./components/ModelEditDialog.vue";
 import ProviderTestDialog from "./components/ProviderTestDialog.vue";
+import RouterPlusAddDialog from "./components/RouterPlusAddDialog.vue";
 import { getModelLogo } from "./models";
 import { useSettingStore } from "../../store/modules/setting";
 
@@ -19,6 +20,9 @@ const providerEdit = ref<InstanceType<typeof ProviderEditDialog> | null>(null);
 const modelAdd = ref<InstanceType<typeof ModelAddDialog> | null>(null);
 const modelEdit = ref<InstanceType<typeof ModelEditDialog> | null>(null);
 const providerTest = ref<InstanceType<typeof ProviderTestDialog> | null>(null);
+const routerplusAdd = ref<InstanceType<typeof RouterPlusAddDialog> | null>(
+    null,
+);
 
 const keywords = ref("");
 const currentProviderId = ref("");
@@ -219,6 +223,9 @@ onUnmounted(() => {
                     <template #icon>
                         <icon-plus />
                     </template>
+                </a-button>
+                <a-button class="w-full mt-2" @click="routerplusAdd?.show()">
+                    RouterPlus
                 </a-button>
             </div>
         </div>
@@ -454,4 +461,8 @@ onUnmounted(() => {
     <ModelAddDialog ref="modelAdd" :provider="provider" />
     <ModelEditDialog ref="modelEdit" :provider="provider" />
     <ProviderTestDialog ref="providerTest" :provider="provider" />
+    <RouterPlusAddDialog
+        ref="routerplusAdd"
+        @added="(id) => doSelectProvider(id)"
+    />
 </template>

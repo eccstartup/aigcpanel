@@ -11,6 +11,11 @@ export type AgentProviderPayload = {
     apiPath: string;
     apiKey: string;
     modelId: string;
+    routerplus?: {
+        providerId: string;
+        endpointId: string;
+        params?: Record<string, string>;
+    };
 };
 
 export const buildAgentProvider = (providerId: string, modelId: string) => {
@@ -27,6 +32,7 @@ export const buildAgentProvider = (providerId: string, modelId: string) => {
             apiPath: provider?.apiPath ?? "/v1",
             apiKey: provider?.data.apiKey || "",
             modelId: model?.id || modelId,
+            routerplus: (provider as any)?.routerplus,
         } as AgentProviderPayload,
         providerRecord: provider,
         modelRecord: model,

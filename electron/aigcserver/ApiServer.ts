@@ -9,6 +9,7 @@ import { t } from "../config/lang";
 import {
     buildFunctions,
     getProviderDefinition,
+    resolveCapabilities,
     resolveConfig,
 } from "./providerapi/registry";
 import type {
@@ -173,7 +174,7 @@ export const ApiServer = function (serverInfo: ServerInfo) {
                 provider: config.provider || "-",
             });
         }
-        const capability = provider.capabilities.find(
+        const capability = resolveCapabilities(provider, config).find(
             (item) => item.function === fn,
         );
         if (!capability) {

@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+- 新增：接入 RouterPlus 模型目录（内置 49 家 provider / 337 个 endpoint 快照）——「AI 模型 → 接入云厂商」可选择 OpenAI 兼容的语音合成、语音识别、文生图、图生图端点，自动解析地址、认证与 URL 参数
+- 新增：「模型设置 → RouterPlus」可添加对话模型，支持 Anthropic Messages、OpenAI Chat Completions / Responses、Gemini 等 6 种对话协议，并复用同一份模型目录接入 Agent
 - 新增：配音、数字人视频等文案生成旁新增「Agent生成（Beta）」入口，可用 OpenCode Agent 多会话对话生成文案，生成结果自动写入当前输入框
 - 新增：Agent 对话输入框支持选择图片和粘贴图片，图片随消息一起交给模型，只发图片也能生成文案
 - 优化：Agent 生成入口与旁边的文案生成按钮保持同样大小，面板改为居中弹窗，不再从右侧滑入

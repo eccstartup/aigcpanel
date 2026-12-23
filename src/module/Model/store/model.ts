@@ -87,23 +87,26 @@ export const modelStore = defineStore("model", {
                 if (storageData.userProviders) {
                     storageData.userProviders.forEach((provider) => {
                         results.unshift({
+                            ...provider,
                             id: provider.id,
                             type: provider.type,
                             title: provider.title,
                             logo: null,
                             isSystem: false,
                             apiUrl: "",
-                            websites: {
+                            websites: provider.websites || {
                                 official: "",
                                 docs: "",
                                 models: "",
                             },
                             data: {
+                                ...provider.data,
                                 apiKey: "",
                                 apiHost: "",
                                 models: [],
                                 enabled: false,
                             },
+                            routerplus: provider.routerplus,
                         });
                     });
                 }
@@ -235,9 +238,84 @@ export const modelStore = defineStore("model", {
                     models: [],
                     enabled: false,
                 },
+                ...(provider.routerplus
+                    ? { routerplus: provider.routerplus }
+                    : {}),
             };
             this.providers.unshift(p as any);
             await this.sync();
+        },
+        async addRouterplus(option: {
+            providerId: string;
+            endpointId: string;
+            modelId: string;
+            apiKey: string;
+            params?: Record<string, string>;
+            title?: string;
+            providerTitle?: string;
+            sites?: {
+                official?: string;
+                docs?: string;
+                models?: string;
+            };
+        }) {
+            const id = `routerplus-${option.providerId}-${option.endpointId}`;
+            let provider = this.providers.find((p) => p.id === id) as any;
+            if (!provider) {
+                provider = {
+                    id,
+                    type: "routerplus",
+                    title:
+                        option.title ||
+                        `${option.providerTitle || option.providerId} · RouterPlus`,
+                    logo: null,
+                    isSystem: false,
+                    apiUrl: "",
+                    websites: {
+                        official: option.sites?.official || "",
+                        docs: option.sites?.docs || "",
+                        models: option.sites?.models || "",
+                    },
+                    data: {
+                        apiKey: option.apiKey,
+                        apiHost: "",
+                        models: [],
+                        enabled: true,
+                    },
+                    routerplus: {
+                        providerId: option.providerId,
+                        endpointId: option.endpointId,
+                        params: option.params || {},
+                    },
+                };
+                this.providers.unshift(provider);
+            } else {
+                provider.data.apiKey = option.apiKey || provider.data.apiKey;
+                provider.data.enabled = true;
+                provider.routerplus = {
+                    providerId: option.providerId,
+                    endpointId: option.endpointId,
+                    params: option.params || {},
+                };
+            }
+            const existingModel = provider.data.models.find(
+                (m: any) => m.id === option.modelId,
+            );
+            if (!existingModel) {
+                provider.data.models.unshift({
+                    id: option.modelId,
+                    provider: id,
+                    name: option.modelId,
+                    group: option.modelId,
+                    type: modelTypeNormalize("text"),
+                    caps: { tools: true },
+                    enabled: true,
+                });
+            } else {
+                existingModel.enabled = true;
+            }
+            await this.sync();
+            return id;
         },
         async edit(provider: Partial<Provider>) {
             const p = this.providers.find((p) => p.id === provider.id);
@@ -278,6 +356,7 @@ export const modelStore = defineStore("model", {
                 apiHost: provider.data.apiHost,
                 apiPath: provider.apiPath,
                 apiKey: provider.data.apiKey,
+                routerplus: provider.routerplus,
             };
             Dialog.loadingOn(t("common.testing"));
             try {
@@ -362,6 +441,7 @@ export const modelStore = defineStore("model", {
                     apiHost: provider.data.apiHost,
                     apiPath: provider.apiPath,
                     apiKey: provider.data.apiKey,
+                    routerplus: provider.routerplus,
                 });
             } catch (e) {
                 return { code: -1, msg: mapModelError(e, provider) };

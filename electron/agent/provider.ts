@@ -1,3 +1,5 @@
+import { resolveRouterPlusConnection } from "../../src/lib/routerplusConnection";
+
 /**
  * Model injection for the OpenCode copywriting agent.
  * The app owns the model list, so the agent host is handed one
@@ -11,6 +13,71 @@ export type AgentProvider = {
     apiPath: string;
     apiKey: string;
     modelId: string;
+    routerplus?: {
+        providerId: string;
+        endpointId: string;
+        params?: Record<string, string>;
+    };
+};
+
+/**
+ * OpenCode provider packages and the URL suffix they append themselves.
+ * routerplus (connection.url) includes that suffix, so we strip it for baseURL.
+ */
+const ROUTERPLUS_AGENT_PACKAGES: Record<
+    string,
+    { packageName: string; suffix: RegExp }
+> = {
+    anthropic_messages: {
+        packageName: "@opencode/ai/providers/anthropic",
+        suffix: /\/messages(?:\?.*)?$/,
+    },
+    openai_chat_completions: {
+        packageName: "@opencode/ai/providers/openai-compatible",
+        suffix: /\/chat\/completions(?:\?.*)?$/,
+    },
+    openai_responses: {
+        packageName: "@opencode/ai/providers/openai-compatible-responses",
+        suffix: /\/responses(?:\?.*)?$/,
+    },
+    gemini_generate_content: {
+        packageName: "@opencode/ai/providers/google",
+        suffix: /\/models\/[^/]+:[^/?]+(?:\?.*)?$/,
+    },
+};
+
+export const resolveRouterPlusAgentConfig = (provider: AgentProvider) => {
+    const rp = provider.routerplus!;
+    const conn = resolveRouterPlusConnection({
+        providerId: rp.providerId,
+        endpointId: rp.endpointId,
+        apiKey: provider.apiKey,
+        modelId: provider.modelId,
+        params: rp.params || {},
+    });
+    const style = String(conn.apiStyle || "");
+    const def = ROUTERPLUS_AGENT_PACKAGES[style];
+    if (!def) {
+        throw new Error(
+            `RouterPlus Agent does not support API style: ${style || "unknown"}`,
+        );
+    }
+    const headers: Record<string, string> = {};
+    for (const [key, value] of Object.entries(conn.headers || {})) {
+        if (key.toLowerCase() === "content-type") continue;
+        headers[key] = String(value);
+    }
+    let baseURL = conn.url;
+    if (def.suffix.test(baseURL)) {
+        baseURL = baseURL.replace(def.suffix, "");
+    } else {
+        baseURL = conn.baseUrl || baseURL;
+    }
+    return {
+        packageName: def.packageName,
+        baseURL,
+        headers,
+    };
 };
 
 export const PROVIDER_ID = "aigcpanel";
@@ -62,7 +129,19 @@ export const createProviderPlugin = async (
 ) => {
     const { Plugin, Provider, Model } = await loadSdk();
     const modelId = provider.modelId || MODEL_ID;
-    const baseURL = resolveBaseUrl(provider);
+    let baseURL = resolveBaseUrl(provider);
+    let packageName = "@opencode/ai/providers/openai-compatible";
+    let apiKey: string | false = provider.apiKey;
+    let requestHeaders: Record<string, string> = provider.apiKey
+        ? { Authorization: `Bearer ${provider.apiKey}` }
+        : {};
+    if (provider.routerplus) {
+        const rp = resolveRouterPlusAgentConfig(provider);
+        baseURL = rp.baseURL;
+        packageName = rp.packageName;
+        apiKey = false;
+        requestHeaders = rp.headers;
+    }
     if (!baseURL) {
         throw new Error(hint || "Model API host is empty");
     }
@@ -75,17 +154,15 @@ export const createProviderPlugin = async (
                         ...Provider.Info.empty(Provider.ID.make(PROVIDER_ID)),
                         name: "AIGCPanel",
                         activation: "enabled",
-                        package: "@opencode/ai/providers/openai-compatible",
+                        package: packageName,
                         settings: {
                             baseURL,
-                            apiKey: provider.apiKey,
+                            apiKey,
                             timeout: 120000,
                         },
                         request: {
                             settings: {},
-                            headers: provider.apiKey
-                                ? { Authorization: `Bearer ${provider.apiKey}` }
-                                : {},
+                            headers: requestHeaders,
                             body: {},
                         },
                     },

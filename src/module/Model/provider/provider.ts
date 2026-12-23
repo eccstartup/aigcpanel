@@ -1,4 +1,8 @@
 import { mapError } from "../../../lib/error";
+import {
+    resolveRouterPlusConnection,
+    routerPlusChat,
+} from "../../../lib/routerplus";
 import { ChatParam, ProviderType } from "../types";
 import { OpenAiModelProvider } from "./driver/openai";
 
@@ -76,8 +80,60 @@ export const ModelProvider = {
             apiHost: string;
             apiKey: string;
             apiPath?: string;
+            routerplus?: {
+                providerId: string;
+                endpointId: string;
+                params?: Record<string, string>;
+            };
         },
     ): Promise<ModelChatResult> {
+        if (config.type === "routerplus") {
+            let url = "";
+            try {
+                const rp = config.routerplus;
+                if (!rp?.providerId || !rp?.endpointId) {
+                    return {
+                        code: -1,
+                        msg: "routerplus connection not configured",
+                    };
+                }
+                const connection = resolveRouterPlusConnection({
+                    providerId: rp.providerId,
+                    endpointId: rp.endpointId,
+                    apiKey: config.apiKey,
+                    modelId: config.modelId,
+                    params: rp.params || {},
+                });
+                url = connection.url;
+                const content = await routerPlusChat({
+                    connection: {
+                        providerId: rp.providerId,
+                        endpointId: rp.endpointId,
+                        apiKey: config.apiKey,
+                        modelId: config.modelId,
+                        params: rp.params || {},
+                    },
+                    prompt,
+                    systemPrompt: chatParam.systemPrompt,
+                    extra: chatParam.extra,
+                });
+                return { code: 0, msg: "ok", data: { content } };
+            } catch (e) {
+                const msg = mapError(e);
+                try {
+                    $mapi.log.error("modelProvider.chat.error", {
+                        type: config.type,
+                        url,
+                        modelId: config.modelId,
+                        promptLength: (prompt || "").length,
+                        error: msg,
+                    });
+                } catch {
+                    /* logging must never break the call */
+                }
+                return { code: -1, msg: `Request failed: ${msg}` };
+            }
+        }
         let url = this.apiUrl(
             config.type,
             config.apiUrl,

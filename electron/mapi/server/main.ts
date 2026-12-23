@@ -7,6 +7,7 @@ import {
     buildFunctions,
     getProviderDefinitionOrThrow,
     listManifests,
+    resolveCapabilities,
     resolveConfig,
 } from "../../aigcserver/providerapi/registry";
 import type {
@@ -560,7 +561,7 @@ ipcMain.handle(
             );
             const merged = await mergeApiSecrets(serverId, secrets);
             const ctx = apiTestContext(provider, config, merged);
-            const capability = provider.capabilities.find(
+            const capability = resolveCapabilities(provider, ctx.config).find(
                 (item) => typeof item.test === "function",
             );
             const result = capability?.test
@@ -608,14 +609,14 @@ ipcMain.handle(
             const provider = getProviderDefinitionOrThrow(
                 String(providerId || ""),
             );
-            const capability = provider.capabilities.find(
+            const merged = await mergeApiSecrets(serverId, secrets);
+            const ctx = apiTestContext(provider, config, merged);
+            const capability = resolveCapabilities(provider, ctx.config).find(
                 (item) => typeof item.voices === "function",
             );
             if (!capability?.voices) {
                 return { code: 0, msg: "ok", data: [] };
             }
-            const merged = await mergeApiSecrets(serverId, secrets);
-            const ctx = apiTestContext(provider, config, merged);
             const list = await capability.voices(ctx);
             return { code: 0, msg: "ok", data: list };
         } catch (e: any) {
