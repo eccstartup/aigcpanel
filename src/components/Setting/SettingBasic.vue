@@ -3,6 +3,7 @@ import { changeLocale, getLocale, listLocales, t } from "../../lang";
 import { useSettingStore } from "../../store/modules/setting";
 import { onMounted, ref } from "vue";
 import SettingBasicDataRoot from "./components/SettingBasicDataRoot.vue";
+import SettingBasicPermission from "./components/SettingBasicPermission.vue";
 
 const locale = ref("");
 
@@ -34,6 +35,7 @@ const onLocaleChange = (value: string) => {
                 >
             </a-select>
         </a-form-item>
+        <SettingBasicPermission />
         <!--        <a-form-item field="name" :label="t('setting.themeStyle')">-->
         <!--            <a-radio-group :model-value="setting.configGet('darkMode').value"-->
         <!--                           @change="setting.onConfigChange('darkMode',$event)">-->

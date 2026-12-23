@@ -63,6 +63,16 @@ const openExternal = (url: string) => {
     return ipcRenderer.invoke("app:openExternal", url);
 };
 
+const getMediaPermissionStatus = (mediaType: "camera" | "microphone") => {
+    return ipcRenderer.invoke("app:getMediaPermissionStatus", mediaType);
+};
+
+const openMediaPermissionSettings = (
+    mediaType: "camera" | "microphone",
+): Promise<boolean> => {
+    return ipcRenderer.invoke("app:openMediaPermissionSettings", mediaType);
+};
+
 const openPath = (url: string) => {
     return ipcRenderer.invoke("app:openPath", url);
 };
@@ -178,6 +188,8 @@ export const AppsRender = {
     windowClose,
     windowMove,
     openExternal,
+    getMediaPermissionStatus,
+    openMediaPermissionSettings,
     openPath,
     showItemInFolder,
     getPreload,

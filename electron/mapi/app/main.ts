@@ -8,6 +8,7 @@ import {
     nativeTheme,
     screen,
     shell,
+    systemPreferences,
 } from "electron";
 import { AppConfig } from "../../../src/config";
 import { CommonConfig } from "../../config/common";
@@ -15,6 +16,7 @@ import { WindowConfig } from "../../config/window";
 import {
     isDev,
     isMac,
+    isWin,
     platformArch,
     platformName,
     platformUUID,
@@ -121,6 +123,70 @@ const windowSetSize = (
 ipcMain.handle("app:openExternal", (event, url: string) => {
     return shell.openExternal(url);
 });
+
+type MediaPermissionType = "camera" | "microphone";
+type MediaPermissionStatus =
+    "not-determined" | "granted" | "denied" | "restricted" | "unknown";
+
+const getMediaPermissionStatus = (
+    mediaType: MediaPermissionType,
+): MediaPermissionStatus => {
+    if (!isMac && !isWin) {
+        return "unknown";
+    }
+    const status = systemPreferences.getMediaAccessStatus(mediaType);
+    if (
+        [
+            "not-determined",
+            "granted",
+            "denied",
+            "restricted",
+            "unknown",
+        ].includes(status)
+    ) {
+        return status as MediaPermissionStatus;
+    }
+    return "unknown";
+};
+
+ipcMain.handle(
+    "app:getMediaPermissionStatus",
+    (event, mediaType: MediaPermissionType) => {
+        return getMediaPermissionStatus(mediaType);
+    },
+);
+
+const openMediaPermissionSettings = async (
+    mediaType: MediaPermissionType,
+): Promise<boolean> => {
+    if (isMac) {
+        const anchor =
+            mediaType === "microphone"
+                ? "Privacy_Microphone"
+                : "Privacy_Camera";
+        await shell.openExternal(
+            `x-apple.systempreferences:com.apple.preference.security?${anchor}`,
+        );
+        return true;
+    }
+    if (isWin) {
+        await shell.openExternal(
+            mediaType === "microphone"
+                ? "ms-settings:privacy-microphone"
+                : "ms-settings:privacy-webcam",
+        );
+        return true;
+    }
+    return false;
+};
+
+ipcMain.handle(
+    "app:openMediaPermissionSettings",
+    async (event, mediaType: MediaPermissionType) => {
+        return await openMediaPermissionSettings(mediaType);
+    },
+);
+
 ipcMain.handle("app:openPath", (event, url: string) => {
     return shell.openPath(url);
 });

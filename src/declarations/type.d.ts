@@ -77,6 +77,14 @@ type DefsMapi = {
             },
         ) => Promise<void>;
         openExternal: (url: string) => Promise<void>;
+        getMediaPermissionStatus: (
+            mediaType: "camera" | "microphone",
+        ) => Promise<
+            "not-determined" | "granted" | "denied" | "restricted" | "unknown"
+        >;
+        openMediaPermissionSettings: (
+            mediaType: "camera" | "microphone",
+        ) => Promise<boolean>;
         openPath: (url: string) => Promise<void>;
         showItemInFolder: (url: string) => Promise<void>;
         appEnv: () => Promise<any>;
