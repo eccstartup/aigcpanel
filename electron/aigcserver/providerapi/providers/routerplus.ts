@@ -39,13 +39,70 @@ import { pickImageInput, splitTextRecords } from "./common";
 import { saveImageResult } from "./custom";
 import {
     routerplusConnectionViews,
+    routerplusConnectionApiKey,
     resolveRouterplusCatalogConnection,
 } from "../../../lib/routerplusConfig";
+import aliyunBailian from "./aliyunBailian";
 
 const DEFAULT_IMAGE_MODEL = "gpt-image-1";
 const DEFAULT_TTS_MODEL = "gpt-4o-mini-tts";
 const DEFAULT_ASR_MODEL = "whisper-1";
 const DEFAULT_VOICE = "alloy";
+
+/** In-app adapters a config.json connection can delegate to (multi-capability). */
+const AIGC_ADAPTERS: Record<string, ApiProviderDefinition> = {
+    aliyunBailian,
+};
+
+const adapterConfig = (view: any): ApiConfig => {
+    const p = view?.params || {};
+    return {
+        provider: "aliyunBailian",
+        region: p.region || "cn-beijing",
+        baseUrl: p.baseUrl || "",
+        workspaceId: p.workspaceId || "",
+        defaultVoice: p.defaultVoice || "Cherry",
+        ttsModel: p.ttsModel || "",
+        videoModel: p.videoModel || "",
+        imageModel: p.imageModel || "",
+        asrModel: p.asrModel || "",
+    };
+};
+
+const withAdapterContext = (
+    ctx: ApiCallContext,
+    view: any,
+): ApiCallContext => ({
+    ...ctx,
+    config: { ...ctx.config, ...adapterConfig(view) },
+    secrets: {
+        ...ctx.secrets,
+        apiKey: routerplusConnectionApiKey(view.id),
+    },
+});
+
+const adapterCapabilities = (view: any): any[] => {
+    const adapter = view?.adapter ? AIGC_ADAPTERS[view.adapter] : null;
+    if (!adapter) return [];
+    return adapter.capabilities.map((cap: any) => {
+        const wrapped: any = {
+            ...cap,
+            params: (config: ApiConfig) =>
+                cap.params({ ...config, ...adapterConfig(view) }),
+            run: async (ctx: ApiCallContext, data: any) =>
+                cap.run(withAdapterContext(ctx, view), data),
+        };
+        if (cap.test) {
+            wrapped.test = async (ctx: ApiCallContext) =>
+                cap.test(withAdapterContext(ctx, view));
+        }
+        if (cap.voices) {
+            wrapped.voices = async (ctx: ApiCallContext) =>
+                cap.voices(withAdapterContext(ctx, view));
+        }
+        return wrapped;
+    });
+};
 
 const connectionView = (config: ApiConfig): any | null => {
     try {
@@ -441,10 +498,16 @@ const buildFields = (withOptions: boolean): ApiProviderFieldDef[] => {
     if (withOptions) {
         try {
             options = routerplusConnectionViews()
-                .filter((one) => one.aigcFunction)
+                .filter(
+                    (one) =>
+                        !!one.aigcFunction ||
+                        (!!one.adapter && !!AIGC_ADAPTERS[one.adapter]),
+                )
                 .map((one) => ({
                     value: one.id,
-                    label: `${one.label} (${one.id} · ${one.family} · ${one.apiStyle})`,
+                    label: one.adapter
+                        ? `${one.label} (${one.id} · ${one.adapter})`
+                        : `${one.label} (${one.id} · ${one.family} · ${one.apiStyle})`,
                 }));
         } catch (e) {
             options = [];
@@ -512,7 +575,9 @@ const routerplus: ApiProviderDefinition = {
     capabilities: capabilityDefs,
     capabilitiesFor: (config: ApiConfig) => {
         const view = connectionView(config);
-        const fn = view?.aigcFunction as ApiCapabilityFunction | undefined;
+        if (!view) return [];
+        if (view.adapter) return adapterCapabilities(view);
+        const fn = view.aigcFunction as ApiCapabilityFunction | undefined;
         if (!fn) return [];
         return capabilityDefs.filter((item) => item.function === fn);
     },

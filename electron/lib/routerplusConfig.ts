@@ -41,6 +41,10 @@ export type RouterplusConnectionView = {
     exampleModels: string[];
     hasApiKey: boolean;
     url: string;
+    /** Raw string params from the connection entry (no secrets). */
+    params: Record<string, string>;
+    /** e.g. `aliyunBailian` when this entry delegates to an in-app adapter. */
+    adapter: string | null;
     error?: string;
 };
 
@@ -109,21 +113,28 @@ export const routerplusConnectionViews = (): RouterplusConnectionView[] => {
             ]),
         );
         const model = entry.model || exampleModels[0] || "";
+        const params: Record<string, string> = {};
+        for (const [key, value] of Object.entries(entry.params || {})) {
+            params[key] = String(value);
+        }
+        const adapter = String(params.aigcpanelAdapter || "").trim() || null;
         let url = "";
         let error = "";
-        if (!provider) {
-            error = `provider not found: ${String(entry.provider)}`;
-        } else if (!endpoint) {
-            error = `endpoint not found: ${String(entry.endpoint || "")}`;
-        } else {
-            try {
-                url = resolveConnectionFromCatalog(
-                    entries,
-                    entry.id,
-                    model,
-                ).url;
-            } catch (e: any) {
-                error = e?.message || String(e);
+        if (!adapter) {
+            if (!provider) {
+                error = `provider not found: ${String(entry.provider)}`;
+            } else if (!endpoint) {
+                error = `endpoint not found: ${String(entry.endpoint || "")}`;
+            } else {
+                try {
+                    url = resolveConnectionFromCatalog(
+                        entries,
+                        entry.id,
+                        model,
+                    ).url;
+                } catch (e: any) {
+                    error = e?.message || String(e);
+                }
             }
         }
         views.push({
@@ -136,14 +147,19 @@ export const routerplusConnectionViews = (): RouterplusConnectionView[] => {
             protocol: endpoint?.protocol || "messages",
             apiStyle,
             chatSupported:
+                !adapter &&
                 family === "chat" &&
                 transport === "http" &&
                 ROUTERPLUS_CHAT_API_STYLES.includes(apiStyle),
-            aigcFunction: routerPlusAigcFunction(family, apiStyle),
+            aigcFunction: adapter
+                ? null
+                : routerPlusAigcFunction(family, apiStyle),
             model,
             exampleModels,
             hasApiKey: !!entry.apiKey,
             url,
+            params,
+            adapter,
             ...(error ? { error } : {}),
         });
     }
@@ -167,6 +183,16 @@ export const resolveRouterplusCatalogConnection = (
         endpoint?.exampleModels?.[0] ||
         "";
     return resolveConnectionFromCatalog(entries, connectionId, model);
+};
+
+/** Read the API key only in the main process (for an in-app adapter bridge). */
+export const routerplusConnectionApiKey = (connectionId: string): string => {
+    const entries = readRouterplusEntries();
+    const entry = entries.find((one: any) => one.id === connectionId);
+    if (!entry) {
+        throw new Error(`RouterPlus connection not found: ${connectionId}`);
+    }
+    return String(entry.apiKey || "");
 };
 
 export type RouterplusChatInput = {

@@ -87,5 +87,7 @@ declare type RouterPlusConnectionView = {
     exampleModels: string[];
     hasApiKey: boolean;
     url: string;
+    params: Record<string, string>;
+    adapter: string | null;
     error?: string;
 };
