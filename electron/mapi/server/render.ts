@@ -167,6 +167,20 @@ const callFunctionWithException = async (
     }
 };
 
+const routerplusConnections = async () => {
+    return ipcRenderer.invoke("server:routerplusConnections");
+};
+
+const routerplusChat = async (input: {
+    connectionId: string;
+    modelId: string;
+    prompt: string;
+    systemPrompt?: string | null;
+    extra?: Record<string, any> | null;
+}) => {
+    return ipcRenderer.invoke("server:routerplusChat", input);
+};
+
 export default {
     listGpus,
     runningServerCount,
@@ -190,6 +204,8 @@ export default {
     apiProviderFunctions,
     apiProviderTest,
     apiProviderVoices,
+    routerplusConnections,
+    routerplusChat,
     apiSecretStatus,
     apiSecretSave,
     apiSecretDelete,

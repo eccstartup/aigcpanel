@@ -588,6 +588,25 @@ type DefsMapi = {
             serverId: string,
             fields?: string[],
         ) => Promise<{ code: number; msg: string }>;
+        routerplusConnections: () => Promise<{
+            code: number;
+            msg: string;
+            data?: {
+                path: string;
+                connections: RouterPlusConnectionView[];
+            };
+        }>;
+        routerplusChat: (input: {
+            connectionId: string;
+            modelId: string;
+            prompt: string;
+            systemPrompt?: string | null;
+            extra?: Record<string, any> | null;
+        }) => Promise<{
+            code: number;
+            msg: string;
+            data?: { content: string; apiStyle?: string };
+        }>;
         callFunction: (
             serverInfo: ServerInfo,
             method: string,
@@ -610,6 +629,12 @@ type DefsMapi = {
                 apiPath: string;
                 apiKey: string;
                 modelId: string;
+                routerplus?: {
+                    connectionId?: string;
+                    providerId?: string;
+                    endpointId?: string;
+                    params?: Record<string, string>;
+                };
             };
             text: string;
             /** Inline data URLs attached to this turn. */

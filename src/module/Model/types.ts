@@ -4,8 +4,11 @@ export type ProviderType = "openai" | "routerplus";
 
 /** Connection info when the provider is backed by the routerplus catalog. */
 export type RouterPlusProviderConfig = {
-    providerId: string;
-    endpointId: string;
+    /** Id in ~/.config/routerplus/config.json (preferred, single source of truth). */
+    connectionId?: string;
+    /** Legacy inline provider/endpoint fields from the bundled catalog picker. */
+    providerId?: string;
+    endpointId?: string;
     params?: Record<string, string>;
 };
 

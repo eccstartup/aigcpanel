@@ -1,4 +1,5 @@
 import { resolveRouterPlusConnection } from "../../src/lib/routerplusConnection";
+import { resolveRouterplusCatalogConnection } from "../lib/routerplusConfig";
 
 /**
  * Model injection for the OpenCode copywriting agent.
@@ -14,8 +15,9 @@ export type AgentProvider = {
     apiKey: string;
     modelId: string;
     routerplus?: {
-        providerId: string;
-        endpointId: string;
+        connectionId?: string;
+        providerId?: string;
+        endpointId?: string;
         params?: Record<string, string>;
     };
 };
@@ -48,13 +50,15 @@ const ROUTERPLUS_AGENT_PACKAGES: Record<
 
 export const resolveRouterPlusAgentConfig = (provider: AgentProvider) => {
     const rp = provider.routerplus!;
-    const conn = resolveRouterPlusConnection({
-        providerId: rp.providerId,
-        endpointId: rp.endpointId,
-        apiKey: provider.apiKey,
-        modelId: provider.modelId,
-        params: rp.params || {},
-    });
+    const conn = rp.connectionId
+        ? resolveRouterplusCatalogConnection(rp.connectionId, provider.modelId)
+        : resolveRouterPlusConnection({
+              providerId: rp.providerId || "",
+              endpointId: rp.endpointId || "",
+              apiKey: provider.apiKey,
+              modelId: provider.modelId,
+              params: rp.params || {},
+          });
     const style = String(conn.apiStyle || "");
     const def = ROUTERPLUS_AGENT_PACKAGES[style];
     if (!def) {

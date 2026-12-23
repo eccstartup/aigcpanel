@@ -28,6 +28,11 @@ import { SendType, ServerContext, ServerInfo } from "./type";
 import { Files } from "../file/main";
 import { getGpuInfo } from "../../lib/env-main";
 import { EnumServerType } from "../../../src/types/Server";
+import {
+    routerplusChatFromCatalog,
+    routerplusConfigPath,
+    routerplusConnectionViews,
+} from "../../lib/routerplusConfig";
 
 ipcMain.handle("server:listGpus", async (event) => {
     return await getGpuInfo();
@@ -515,6 +520,47 @@ ipcMain.handle("server:deletes", async (event, serverInfo: ServerInfo) => {
         }
     }
     return true;
+});
+
+ipcMain.handle("server:routerplusConnections", async () => {
+    try {
+        return {
+            code: 0,
+            msg: "ok",
+            data: {
+                path: routerplusConfigPath(),
+                connections: routerplusConnectionViews(),
+            },
+        };
+    } catch (e: any) {
+        const msg = apiProviderError(e);
+        Log.error("mapi.server.routerplusConnections.error", { error: msg });
+        return { code: -1, msg };
+    }
+});
+
+ipcMain.handle("server:routerplusChat", async (event, input: any) => {
+    try {
+        const result = await routerplusChatFromCatalog({
+            connectionId: String(input?.connectionId || ""),
+            modelId: String(input?.modelId || ""),
+            prompt: String(input?.prompt || ""),
+            systemPrompt: input?.systemPrompt || null,
+            extra:
+                input?.extra && typeof input.extra === "object"
+                    ? input.extra
+                    : null,
+        });
+        return { code: 0, msg: "ok", data: result };
+    } catch (e: any) {
+        const msg = apiProviderError(e);
+        Log.error("mapi.server.routerplusChat.error", {
+            connectionId: input?.connectionId || "",
+            modelId: input?.modelId || "",
+            error: msg,
+        });
+        return { code: -1, msg };
+    }
 });
 
 ipcMain.handle("server:apiProviderList", async () => {

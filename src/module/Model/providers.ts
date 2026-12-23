@@ -90,15 +90,22 @@ export function getProviderLogo(providerId: string) {
 export function getProviderUrl(provider: Provider) {
     if (provider.type === "routerplus") {
         try {
-            if (!provider.routerplus) {
+            const rp = provider.routerplus;
+            if (!rp) {
+                return "";
+            }
+            if (rp.connectionId) {
+                return provider.apiUrl || "";
+            }
+            if (!rp.providerId || !rp.endpointId) {
                 return "";
             }
             return resolveRouterPlusConnection({
-                providerId: provider.routerplus.providerId,
-                endpointId: provider.routerplus.endpointId,
+                providerId: rp.providerId,
+                endpointId: rp.endpointId,
                 apiKey: provider.data.apiKey || "",
                 modelId: provider.data.models[0]?.id || "",
-                params: provider.routerplus.params || {},
+                params: rp.params || {},
             }).url;
         } catch (e) {
             return "";

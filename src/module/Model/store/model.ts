@@ -246,57 +246,45 @@ export const modelStore = defineStore("model", {
             await this.sync();
         },
         async addRouterplus(option: {
-            providerId: string;
-            endpointId: string;
+            connectionId: string;
             modelId: string;
-            apiKey: string;
-            params?: Record<string, string>;
-            title?: string;
             providerTitle?: string;
-            sites?: {
-                official?: string;
-                docs?: string;
-                models?: string;
-            };
+            providerId?: string;
+            endpointId?: string;
+            url?: string;
         }) {
-            const id = `routerplus-${option.providerId}-${option.endpointId}`;
+            const id = `routerplus-${option.connectionId}`;
             let provider = this.providers.find((p) => p.id === id) as any;
             if (!provider) {
                 provider = {
                     id,
                     type: "routerplus",
-                    title:
-                        option.title ||
-                        `${option.providerTitle || option.providerId} · RouterPlus`,
+                    title: `${option.providerTitle || option.connectionId} · RouterPlus`,
                     logo: null,
                     isSystem: false,
-                    apiUrl: "",
+                    apiUrl: option.url || "",
                     websites: {
-                        official: option.sites?.official || "",
-                        docs: option.sites?.docs || "",
-                        models: option.sites?.models || "",
+                        official: "",
+                        docs: "",
+                        models: "",
                     },
                     data: {
-                        apiKey: option.apiKey,
+                        apiKey: "",
                         apiHost: "",
                         models: [],
                         enabled: true,
                     },
                     routerplus: {
-                        providerId: option.providerId,
-                        endpointId: option.endpointId,
-                        params: option.params || {},
+                        connectionId: option.connectionId,
                     },
                 };
                 this.providers.unshift(provider);
             } else {
-                provider.data.apiKey = option.apiKey || provider.data.apiKey;
                 provider.data.enabled = true;
                 provider.routerplus = {
-                    providerId: option.providerId,
-                    endpointId: option.endpointId,
-                    params: option.params || {},
+                    connectionId: option.connectionId,
                 };
+                if (option.url) provider.apiUrl = option.url;
             }
             const existingModel = provider.data.models.find(
                 (m: any) => m.id === option.modelId,

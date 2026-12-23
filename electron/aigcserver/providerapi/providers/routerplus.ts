@@ -16,7 +16,7 @@
  * decides which capability a record exposes. Async / provider-specific AIGC
  * endpoints are intentionally left out of this first cut.
  */
-import { ConfigLang, t } from "../../../config/lang";
+import { t } from "../../../config/lang";
 import {
     appendFile,
     ApiError,
@@ -32,120 +32,66 @@ import type {
     ApiConfig,
     ApiParamDef,
     ApiProviderDefinition,
+    ApiProviderFieldDef,
 } from "../types";
 import { paramNumber, paramString, truncate } from "../util";
-import { pickImageInput, requireSecret, splitTextRecords } from "./common";
+import { pickImageInput, splitTextRecords } from "./common";
 import { saveImageResult } from "./custom";
-import { providers } from "../../../../src/vendor/routerplus/catalog";
-import { resolveConnection } from "../../../../src/vendor/routerplus/connection";
-
-const FAMILY_FUNCTION: Record<string, ApiCapabilityFunction> = {
-    text_to_speech: "soundTts",
-    speech_to_text: "asr",
-    image_generation: "textToImage",
-    image_edit: "imageToImage",
-};
-
-/** Only OpenAI-style wire families are handled by the generic adapters. */
-const FAMILY_STYLES: Record<string, string[]> = {
-    text_to_speech: ["openai_audio_speech", "openai_speech"],
-    speech_to_text: ["openai_audio_transcriptions", "openai_transcriptions"],
-    image_generation: ["openai_images", "openai_images_generations"],
-    image_edit: ["openai_images_edits", "openai_images_edit", "openai_images"],
-};
+import {
+    routerplusConnectionViews,
+    resolveRouterplusCatalogConnection,
+} from "../../../lib/routerplusConfig";
 
 const DEFAULT_IMAGE_MODEL = "gpt-image-1";
 const DEFAULT_TTS_MODEL = "gpt-4o-mini-tts";
 const DEFAULT_ASR_MODEL = "whisper-1";
 const DEFAULT_VOICE = "alloy";
 
-type Target = {
-    value: string;
-    provider: any;
-    endpoint: any;
-};
-
-const language = (): "zh" | "en" => {
-    return ConfigLang.getLocale().startsWith("en") ? "en" : "zh";
-};
-
-const localized = (text: any): string => {
-    if (!text) return "";
-    return (
-        (language() === "en" ? text.en : text.zh) || text.en || text.zh || ""
-    );
-};
-
-const buildTargets = (): Target[] => {
-    const targets: Target[] = [];
-    for (const provider of providers as any[]) {
-        for (const endpoint of provider.endpoints || []) {
-            if (endpoint.transport !== "http") continue;
-            const styles = FAMILY_STYLES[endpoint.family];
-            if (!styles || !styles.includes(String(endpoint.apiStyle || ""))) {
-                continue;
-            }
-            targets.push({
-                value: `${provider.id}::${endpoint.id}`,
-                provider,
-                endpoint,
-            });
-        }
+const connectionView = (config: ApiConfig): any | null => {
+    try {
+        const id = String(config.connection || "").trim();
+        if (!id) return null;
+        return routerplusConnectionViews().find((one) => one.id === id) || null;
+    } catch (e) {
+        return null;
     }
-    return targets;
-};
-
-const TARGETS = buildTargets();
-const TARGET_MAP = new Map(TARGETS.map((item) => [item.value, item]));
-
-const targetOf = (config: ApiConfig): Target | null => {
-    return TARGET_MAP.get(String(config.target || "")) || null;
 };
 
 const defaultModel = (config: ApiConfig, fallback: string): string => {
-    const target = targetOf(config);
-    return target?.endpoint?.exampleModels?.[0] || fallback;
+    return connectionView(config)?.model || fallback;
 };
 
 const resolveTargetConnection = (
     ctx: ApiCallContext,
     data: any,
-): { conn: any; target: Target } => {
-    const target = targetOf(ctx.config);
-    if (!target) {
+): { conn: any; view: any } => {
+    const connectionId = String(ctx.config.connection || "").trim();
+    if (!connectionId) {
         throw new ApiError("config", {
             message: t("apiError.routerplusEndpointNotFound"),
         });
     }
-    let params: Record<string, string> = {};
-    const rawParams = String(ctx.config.urlParams || "").trim();
-    if (rawParams) {
-        let parsed: any;
-        try {
-            parsed = JSON.parse(rawParams);
-        } catch (e) {
-            throw new ApiError("config", {
-                message: t("apiError.routerplusParamsInvalid"),
-            });
-        }
-        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-            throw new ApiError("config", {
-                message: t("apiError.routerplusParamsInvalid"),
-            });
-        }
-        params = Object.fromEntries(
-            Object.entries(parsed).map(([k, v]) => [k, String(v ?? "")]),
+    let view: any = null;
+    try {
+        view = routerplusConnectionViews().find(
+            (one) => one.id === connectionId,
         );
+    } catch (e: any) {
+        throw new ApiError("config", {
+            message: e?.message || String(e),
+        });
+    }
+    if (!view || !view.aigcFunction) {
+        throw new ApiError("config", {
+            message: t("apiError.routerplusEndpointNotFound"),
+        });
     }
     try {
-        const conn = resolveConnection({
-            provider: target.provider.id,
-            endpoint: target.endpoint.id,
-            apiKey: requireSecret(ctx, "apiKey"),
-            model: paramString(data, "model", defaultModel(ctx.config, "")),
-            params,
-        });
-        return { conn, target };
+        const conn = resolveRouterplusCatalogConnection(
+            connectionId,
+            paramString(data, "model", view.model || ""),
+        );
+        return { conn, view };
     } catch (e: any) {
         throw new ApiError("config", { message: e?.message || String(e) });
     }
@@ -490,6 +436,32 @@ const transcribe = async (
     return { records };
 };
 
+const buildFields = (withOptions: boolean): ApiProviderFieldDef[] => {
+    let options: { value: string; label: string }[] = [];
+    if (withOptions) {
+        try {
+            options = routerplusConnectionViews()
+                .filter((one) => one.aigcFunction)
+                .map((one) => ({
+                    value: one.id,
+                    label: `${one.label} (${one.id} · ${one.family} · ${one.apiStyle})`,
+                }));
+        } catch (e) {
+            options = [];
+        }
+    }
+    return [
+        {
+            name: "connection",
+            titleKey: "apiField.routerplusConnection",
+            type: "select",
+            required: true,
+            helpKey: "apiField.routerplusConnectionHelp",
+            options,
+        },
+    ];
+};
+
 const capabilityDefs = [
     {
         function: "textToImage" as ApiCapabilityFunction,
@@ -535,39 +507,12 @@ const routerplus: ApiProviderDefinition = {
     group: "custom",
     docsUrl: "https://github.com/eccstartup/routerplus",
     accent: "#0EA5E9",
-    fields: [
-        {
-            name: "target",
-            titleKey: "apiField.routerplusTarget",
-            type: "select",
-            required: true,
-            helpKey: "apiField.routerplusTargetHelp",
-            options: TARGETS.map((item) => ({
-                value: item.value,
-                label: `${localized(item.provider.displayName)} · ${localized(item.endpoint.label)} (${item.endpoint.id} · ${item.endpoint.apiStyle})`,
-            })),
-        },
-        {
-            name: "apiKey",
-            titleKey: "apiField.apiKey",
-            type: "password",
-            secret: true,
-            required: true,
-            placeholderKey: "apiField.apiKeyPlaceholder",
-        },
-        {
-            name: "urlParams",
-            titleKey: "apiField.routerplusParams",
-            type: "input",
-            advanced: true,
-            placeholder: '{"account_id":"..."}',
-            helpKey: "apiField.routerplusParamsHelp",
-        },
-    ],
+    fields: buildFields(false),
+    fieldsFor: () => buildFields(true),
     capabilities: capabilityDefs,
     capabilitiesFor: (config: ApiConfig) => {
-        const target = targetOf(config);
-        const fn = target ? FAMILY_FUNCTION[target.endpoint.family] : undefined;
+        const view = connectionView(config);
+        const fn = view?.aigcFunction as ApiCapabilityFunction | undefined;
         if (!fn) return [];
         return capabilityDefs.filter((item) => item.function === fn);
     },

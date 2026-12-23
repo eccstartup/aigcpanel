@@ -81,8 +81,9 @@ export const ModelProvider = {
             apiKey: string;
             apiPath?: string;
             routerplus?: {
-                providerId: string;
-                endpointId: string;
+                connectionId?: string;
+                providerId?: string;
+                endpointId?: string;
                 params?: Record<string, string>;
             };
         },
@@ -91,6 +92,29 @@ export const ModelProvider = {
             let url = "";
             try {
                 const rp = config.routerplus;
+                if (rp?.connectionId) {
+                    // Single source of truth: the main process reads the local
+                    // ~/.config/routerplus/config.json connection and keeps its
+                    // API key out of the renderer.
+                    const res = await window.$mapi.server.routerplusChat({
+                        connectionId: rp.connectionId,
+                        modelId: config.modelId,
+                        prompt,
+                        systemPrompt: chatParam.systemPrompt,
+                        extra: chatParam.extra || null,
+                    });
+                    if (res.code !== 0) {
+                        return {
+                            code: -1,
+                            msg: res.msg || "routerplus chat failed",
+                        };
+                    }
+                    return {
+                        code: 0,
+                        msg: "ok",
+                        data: { content: res.data?.content || "" },
+                    };
+                }
                 if (!rp?.providerId || !rp?.endpointId) {
                     return {
                         code: -1,

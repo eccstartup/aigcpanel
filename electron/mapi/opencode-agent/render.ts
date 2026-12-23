@@ -8,8 +8,9 @@ export type OpenCodeAgentProvider = {
     apiKey: string;
     modelId: string;
     routerplus?: {
-        providerId: string;
-        endpointId: string;
+        connectionId?: string;
+        providerId?: string;
+        endpointId?: string;
         params?: Record<string, string>;
     };
 };

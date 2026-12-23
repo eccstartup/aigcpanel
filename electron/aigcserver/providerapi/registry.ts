@@ -237,7 +237,9 @@ export const buildManifest = (
         group: provider.group,
         docsUrl: provider.docsUrl,
         accent: provider.accent,
-        fields: resolveFields(provider.fields),
+        fields: resolveFields(
+            provider.fieldsFor ? provider.fieldsFor() : provider.fields,
+        ),
         capabilities: provider.capabilities.map((capability) => ({
             function: capability.function,
             title: t(capability.titleKey),

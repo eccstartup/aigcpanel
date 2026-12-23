@@ -45,14 +45,41 @@ export type RouterPlusProviderView = {
  * System One / websocket endpoints are intentionally left out: the chat
  * call layer (callModel/streamModel) does not handle them.
  */
-const CHAT_STYLES_SUPPORTED = new Set([
+export const ROUTERPLUS_CHAT_API_STYLES = [
     "anthropic_messages",
     "openai_responses",
     "openai_chat_completions",
     "gemini_generate_content",
     "gemini_interactions",
     "kiro_codewhisperer",
-]);
+];
+const CHAT_STYLES_SUPPORTED = new Set(ROUTERPLUS_CHAT_API_STYLES);
+
+export const ROUTERPLUS_AIGC_FAMILY_STYLES: Record<string, string[]> = {
+    text_to_speech: ["openai_audio_speech", "openai_speech"],
+    speech_to_text: ["openai_audio_transcriptions", "openai_transcriptions"],
+    image_generation: ["openai_images", "openai_images_generations"],
+    image_edit: ["openai_images_edits", "openai_images_edit", "openai_images"],
+};
+
+export const ROUTERPLUS_AIGC_FAMILY_FUNCTION: Record<string, string> = {
+    text_to_speech: "soundTts",
+    speech_to_text: "asr",
+    image_generation: "textToImage",
+    image_edit: "imageToImage",
+};
+
+/** The aigcpanel capability a routerplus endpoint family/api-style maps to. */
+export const routerPlusAigcFunction = (
+    family: string,
+    apiStyle: string,
+): string | null => {
+    const styles = ROUTERPLUS_AIGC_FAMILY_STYLES[family];
+    if (!styles || !styles.includes(String(apiStyle || ""))) {
+        return null;
+    }
+    return ROUTERPLUS_AIGC_FAMILY_FUNCTION[family] || null;
+};
 
 export const listRouterPlusChatProviders = (
     language: "zh" | "en" = "zh",

@@ -1,5 +1,6 @@
 ## [Unreleased]
 
+- 优化：RouterPlus 接入统一读取本机 `~/.config/routerplus/config.json`（可通过 `AIGCPANEL_ROUTERPLUS_CONFIG` 覆盖）——文本大模型、Agent 和云 AIGC 模型共用这里的连接、provider/endpoint、URL 参数与 API Key，不再在应用内重复保存或填写 Key
 - 新增：接入 RouterPlus 模型目录（内置 49 家 provider / 337 个 endpoint 快照）——「AI 模型 → 接入云厂商」可选择 OpenAI 兼容的语音合成、语音识别、文生图、图生图端点，自动解析地址、认证与 URL 参数
 - 新增：「模型设置 → RouterPlus」可添加对话模型，支持 Anthropic Messages、OpenAI Chat Completions / Responses、Gemini 等 6 种对话协议，并复用同一份模型目录接入 Agent
 - 新增：配音、数字人视频等文案生成旁新增「Agent生成（Beta）」入口，可用 OpenCode Agent 多会话对话生成文案，生成结果自动写入当前输入框

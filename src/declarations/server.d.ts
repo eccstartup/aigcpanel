@@ -71,3 +71,21 @@ declare type ApiSecretStatusView = {
     status: Record<string, boolean>;
     secure: boolean;
 };
+
+declare type RouterPlusConnectionView = {
+    id: string;
+    label: string;
+    providerId: string;
+    endpointId: string;
+    family: string;
+    transport: string;
+    protocol: string;
+    apiStyle: string;
+    chatSupported: boolean;
+    aigcFunction: string | null;
+    model: string;
+    exampleModels: string[];
+    hasApiKey: boolean;
+    url: string;
+    error?: string;
+};

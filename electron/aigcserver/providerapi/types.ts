@@ -155,6 +155,8 @@ export type ApiProviderDefinition = {
     docsUrl: string;
     accent?: string;
     fields: ApiProviderFieldDef[];
+    /** Optional dynamic fields (e.g. options read from a local config file). */
+    fieldsFor?: () => ApiProviderFieldDef[];
     capabilities: ApiCapabilityDef[];
     /**
      * Optional per-config capability list. Used by catalog providers

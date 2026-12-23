@@ -483,20 +483,18 @@ const show = async (option?: {
     funcFilter.value = option?.func || "";
     showAll.value = false;
     resetTest();
-    if (!manifests.value.length) {
-        loading.value = true;
-        try {
-            const res = await window.$mapi.server.apiProviderList();
-            if (res.code === 0 && res.data) {
-                manifests.value = res.data;
-            } else {
-                Dialog.tipError(res.msg || t("apiProvider.loadFailed"));
-            }
-        } catch (e: any) {
-            Dialog.tipError(e?.message || t("apiProvider.loadFailed"));
-        } finally {
-            loading.value = false;
+    loading.value = true;
+    try {
+        const res = await window.$mapi.server.apiProviderList();
+        if (res.code === 0 && res.data) {
+            manifests.value = res.data;
+        } else {
+            Dialog.tipError(res.msg || t("apiProvider.loadFailed"));
         }
+    } catch (e: any) {
+        Dialog.tipError(e?.message || t("apiProvider.loadFailed"));
+    } finally {
+        loading.value = false;
     }
     const record = option?.record || props.record;
     if (record) {
