@@ -607,6 +607,15 @@ type DefsMapi = {
             msg: string;
             data?: { content: string; apiStyle?: string };
         }>;
+        routerplusModels: (connectionId: string) => Promise<{
+            code: number;
+            msg: string;
+            data?: {
+                models: { id: string; displayName?: string | null }[];
+                source: "remote" | "example";
+                warning?: string;
+            };
+        }>;
         callFunction: (
             serverInfo: ServerInfo,
             method: string,

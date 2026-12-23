@@ -171,6 +171,10 @@ const routerplusConnections = async () => {
     return ipcRenderer.invoke("server:routerplusConnections");
 };
 
+const routerplusModels = async (connectionId: string) => {
+    return ipcRenderer.invoke("server:routerplusModels", connectionId);
+};
+
 const routerplusChat = async (input: {
     connectionId: string;
     modelId: string;
@@ -206,6 +210,7 @@ export default {
     apiProviderVoices,
     routerplusConnections,
     routerplusChat,
+    routerplusModels,
     apiSecretStatus,
     apiSecretSave,
     apiSecretDelete,

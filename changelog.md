@@ -1,5 +1,6 @@
 ## [Unreleased]
 
+- 优化：RouterPlus 添加文本模型时自动通过 routerplus 的模型发现接口加载当前连接的可用模型列表，选择连接后可直接下拉选择模型，也支持刷新和手动输入；获取失败时回退到示例模型
 - 优化：阿里云百炼的多能力适配器也可由 `~/.config/routerplus/config.json` 托管——连接设置 `provider: "alibaba"` 和 `params.aigcpanelAdapter: "aliyunBailian"`，模型/音色/地域参数放在同一连接的 `params` 中；原有记录已自动改为引用该连接
 - 优化：RouterPlus 接入统一读取本机 `~/.config/routerplus/config.json`（可通过 `AIGCPANEL_ROUTERPLUS_CONFIG` 覆盖）——文本大模型、Agent 和云 AIGC 模型共用这里的连接、provider/endpoint、URL 参数与 API Key，不再在应用内重复保存或填写 Key
 - 新增：接入 RouterPlus 模型目录（内置 49 家 provider / 337 个 endpoint 快照）——「AI 模型 → 接入云厂商」可选择 OpenAI 兼容的语音合成、语音识别、文生图、图生图端点，自动解析地址、认证与 URL 参数

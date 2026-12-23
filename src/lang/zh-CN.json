@@ -1226,5 +1226,9 @@
     "routerplus.reload": "重新读取",
     "routerplus.selectConnection": "请选择 RouterPlus 连接",
     "apiField.routerplusConnection": "RouterPlus 连接",
-    "apiField.routerplusConnectionHelp": "连接、密钥和 URL 参数读取自 ~/.config/routerplus/config.json；仅列出 OpenAI 兼容的语音、识别、文生图和图生图端点"
+    "apiField.routerplusConnectionHelp": "连接、密钥和 URL 参数读取自 ~/.config/routerplus/config.json；仅列出 OpenAI 兼容的语音、识别、文生图和图生图端点",
+    "routerplus.loadingModels": "正在加载模型列表…",
+    "routerplus.modelsLoaded": "已加载 {count} 个模型",
+    "routerplus.modelsFromExample": "模型列表获取失败，已回退到 {count} 个示例模型",
+    "routerplus.refreshModels": "刷新模型列表"
 }

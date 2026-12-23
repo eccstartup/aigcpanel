@@ -29,6 +29,7 @@ import { Files } from "../file/main";
 import { getGpuInfo } from "../../lib/env-main";
 import { EnumServerType } from "../../../src/types/Server";
 import {
+    listRouterplusCatalogModels,
     routerplusChatFromCatalog,
     routerplusConfigPath,
     routerplusConnectionViews,
@@ -536,6 +537,17 @@ ipcMain.handle("server:routerplusConnections", async () => {
         const msg = apiProviderError(e);
         Log.error("mapi.server.routerplusConnections.error", { error: msg });
         return { code: -1, msg };
+    }
+});
+
+ipcMain.handle("server:routerplusModels", async (event, connectionId: any) => {
+    try {
+        const data = await listRouterplusCatalogModels(
+            String(connectionId || ""),
+        );
+        return { code: 0, msg: "ok", data };
+    } catch (e: any) {
+        return { code: -1, msg: apiProviderError(e) };
     }
 });
 

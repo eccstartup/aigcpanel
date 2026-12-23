@@ -1226,5 +1226,9 @@
     "routerplus.reload": "Reload",
     "routerplus.selectConnection": "Please select a RouterPlus connection",
     "apiField.routerplusConnection": "RouterPlus connection",
-    "apiField.routerplusConnectionHelp": "Connection, key and URL params come from ~/.config/routerplus/config.json; only OpenAI-compatible speech, transcription, text-to-image and image-to-image endpoints are listed"
+    "apiField.routerplusConnectionHelp": "Connection, key and URL params come from ~/.config/routerplus/config.json; only OpenAI-compatible speech, transcription, text-to-image and image-to-image endpoints are listed",
+    "routerplus.loadingModels": "Loading model list...",
+    "routerplus.modelsLoaded": "Loaded {count} models",
+    "routerplus.modelsFromExample": "Could not load the live list; showing {count} example models",
+    "routerplus.refreshModels": "Refresh model list"
 }

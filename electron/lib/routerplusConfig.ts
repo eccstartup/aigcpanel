@@ -15,7 +15,10 @@ import { getProvider } from "../../src/vendor/routerplus/catalog.js";
 import os from "node:os";
 import path from "node:path";
 import { readConnectionCatalogFile } from "../../src/vendor/routerplus/config-file.js";
-import { resolveConnectionFromCatalog } from "../../src/vendor/routerplus/config.js";
+import {
+    listModelsFromCatalog,
+    resolveConnectionFromCatalog,
+} from "../../src/vendor/routerplus/config.js";
 import { apiStyleFor } from "../../src/vendor/routerplus/connection.js";
 import { callModel } from "../../src/vendor/routerplus/call.js";
 import type { ChatRequest } from "../../src/vendor/routerplus/call-types.js";
@@ -183,6 +186,75 @@ export const resolveRouterplusCatalogConnection = (
         endpoint?.exampleModels?.[0] ||
         "";
     return resolveConnectionFromCatalog(entries, connectionId, model);
+};
+
+const modelFetchWithTimeout = async (
+    url: string,
+    init?: { method?: string; headers?: Record<string, string> },
+): Promise<any> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15_000);
+    try {
+        return await (globalThis as any).fetch(url, {
+            ...(init || {}),
+            signal: controller.signal,
+        });
+    } finally {
+        clearTimeout(timer);
+    }
+};
+
+export type RouterplusModelInfo = {
+    id: string;
+    displayName?: string | null;
+};
+
+export type RouterplusModelList = {
+    models: RouterplusModelInfo[];
+    source: "remote" | "example";
+    warning?: string;
+};
+
+/**
+ * Fetch the live model list for a connection using routerplus model discovery.
+ * On any failure fall back to the example models from the catalog/file, so the
+ * picker is still usable (and never blocks adding a model manually).
+ */
+export const listRouterplusCatalogModels = async (
+    connectionId: string,
+): Promise<RouterplusModelList> => {
+    try {
+        const models = await listModelsFromCatalog(
+            readRouterplusEntries(),
+            connectionId,
+            modelFetchWithTimeout as any,
+        );
+        return {
+            models: models.map((one) => ({
+                id: one.id,
+                displayName: one.displayName ?? null,
+            })),
+            source: "remote",
+        };
+    } catch (e: any) {
+        let examples: RouterplusModelInfo[] = [];
+        try {
+            const view = routerplusConnectionViews().find(
+                (one) => one.id === connectionId,
+            );
+            examples = (view?.exampleModels || []).map((id) => ({
+                id,
+                displayName: null,
+            }));
+        } catch (inner) {
+            examples = [];
+        }
+        return {
+            models: examples,
+            source: "example",
+            warning: e?.message || String(e),
+        };
+    }
 };
 
 /** Read the API key only in the main process (for an in-app adapter bridge). */

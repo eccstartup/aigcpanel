@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, ref } from "vue";
 import { t } from "../../../lang";
 import { Dialog } from "../../../lib/dialog";
 import { useModelStore } from "../store/model";
@@ -7,7 +7,8 @@ import { useModelStore } from "../store/model";
 /**
  * Add a text model from the user's RouterPlus connection catalog
  * (~/.config/routerplus/config.json). The connection's API key stays in that
- * file and is read by the main process at call time.
+ * file and is read by the main process at call time. The model list is loaded
+ * through routerplus model discovery and falls back to example models.
  */
 const emit = defineEmits<{ (e: "added", providerId: string): void }>();
 const modelStore = useModelStore();
@@ -20,6 +21,11 @@ const connections = ref<RouterPlusConnectionView[]>([]);
 const configPath = ref("");
 const connectionId = ref("");
 const modelId = ref("");
+const models = ref<{ id: string; displayName?: string | null }[]>([]);
+const modelsLoading = ref(false);
+const modelsSource = ref<"" | "remote" | "example">("");
+const modelsWarning = ref("");
+let modelsRequestSeq = 0;
 
 const availableConnections = computed(() =>
     connections.value.filter((c) => c.chatSupported && !c.error),
@@ -27,6 +33,59 @@ const availableConnections = computed(() =>
 const connection = computed(
     () => connections.value.find((c) => c.id === connectionId.value) || null,
 );
+const modelOptions = computed(() =>
+    models.value.map((m) => ({
+        value: m.id,
+        label: m.displayName ? `${m.id} — ${m.displayName}` : m.id,
+    })),
+);
+
+const loadModels = async () => {
+    const current = connection.value;
+    const seq = ++modelsRequestSeq;
+    models.value = [];
+    modelsSource.value = "";
+    modelsWarning.value = "";
+    if (!current) {
+        modelsLoading.value = false;
+        modelId.value = "";
+        return;
+    }
+    modelsLoading.value = true;
+    try {
+        const res = await window.$mapi.server.routerplusModels(current.id);
+        if (seq !== modelsRequestSeq) return;
+        if (res.code === 0 && res.data) {
+            models.value = res.data.models || [];
+            modelsSource.value = res.data.source || "";
+            modelsWarning.value = res.data.warning || "";
+        } else {
+            modelsWarning.value = res.msg || t("routerplus.readFailed");
+            models.value = (current.exampleModels || []).map((id) => ({ id }));
+            modelsSource.value = "example";
+        }
+        const options = models.value;
+        const has = (id: string) => options.some((m) => m.id === id);
+        if (!modelId.value || !has(modelId.value)) {
+            const preferred = current.model;
+            modelId.value =
+                preferred && has(preferred)
+                    ? preferred
+                    : options[0]?.id || preferred || "";
+        }
+    } catch (e: any) {
+        if (seq !== modelsRequestSeq) return;
+        modelsWarning.value = e?.message || t("routerplus.readFailed");
+        models.value = (current.exampleModels || []).map((id) => ({ id }));
+        modelsSource.value = "example";
+        if (!modelId.value) {
+            modelId.value =
+                current.model || (current.exampleModels || [])[0] || "";
+        }
+    } finally {
+        if (seq === modelsRequestSeq) modelsLoading.value = false;
+    }
+};
 
 const reload = async () => {
     loading.value = true;
@@ -40,14 +99,6 @@ const reload = async () => {
             if (!list.some((c) => c.id === connectionId.value)) {
                 connectionId.value = list[0]?.id || "";
             }
-            const current = connection.value;
-            if (
-                current &&
-                !current.exampleModels.includes(modelId.value) &&
-                !modelId.value
-            ) {
-                modelId.value = current.model || current.exampleModels[0] || "";
-            }
         } else {
             error.value = res.msg || t("routerplus.readFailed");
         }
@@ -56,15 +107,8 @@ const reload = async () => {
     } finally {
         loading.value = false;
     }
+    await loadModels();
 };
-
-watch(connectionId, () => {
-    const current = connection.value;
-    if (!current) return;
-    if (!current.exampleModels.includes(modelId.value)) {
-        modelId.value = current.model || current.exampleModels[0] || "";
-    }
-});
 
 const show = async () => {
     visible.value = true;
@@ -74,8 +118,9 @@ const show = async () => {
     await reload();
 };
 
-const selectModel = (value: string) => {
-    modelId.value = value;
+const onConnectionChange = async () => {
+    modelId.value = "";
+    await loadModels();
 };
 
 const doSubmit = async () => {
@@ -160,6 +205,7 @@ defineExpose({ show });
                     <a-select
                         v-model="connectionId"
                         :placeholder="$t('routerplus.connectionPlaceholder')"
+                        @change="onConnectionChange"
                     >
                         <a-option
                             v-for="c in availableConnections"
@@ -180,24 +226,49 @@ defineExpose({ show });
                     </div>
                 </a-form-item>
                 <a-form-item :label="$t('routerplus.model')" required>
-                    <a-input
+                    <a-select
                         v-model="modelId"
+                        :options="modelOptions"
+                        :loading="modelsLoading"
+                        allow-search
+                        allow-create
+                        filterable
                         :placeholder="$t('routerplus.modelPlaceholder')"
-                        allow-clear
                     />
                     <div
-                        v-if="connection?.exampleModels.length"
-                        class="mt-1 flex flex-wrap gap-1 text-xs"
+                        class="mt-1 flex items-center gap-2 text-xs text-gray-400"
                     >
-                        <a-tag
-                            v-for="m in connection.exampleModels.slice(0, 8)"
-                            :key="m"
-                            size="small"
-                            class="cursor-pointer"
-                            @click="selectModel(m)"
+                        <span v-if="modelsLoading">
+                            {{ $t("routerplus.loadingModels") }}
+                        </span>
+                        <span v-else-if="modelsSource === 'remote'">
+                            {{
+                                $t("routerplus.modelsLoaded", {
+                                    count: models.length,
+                                })
+                            }}
+                        </span>
+                        <span v-else-if="modelsSource === 'example'">
+                            {{
+                                $t("routerplus.modelsFromExample", {
+                                    count: models.length,
+                                })
+                            }}
+                        </span>
+                        <a-button
+                            size="mini"
+                            type="text"
+                            :loading="modelsLoading"
+                            @click="loadModels"
                         >
-                            {{ m }}
-                        </a-tag>
+                            {{ $t("routerplus.refreshModels") }}
+                        </a-button>
+                    </div>
+                    <div
+                        v-if="modelsWarning"
+                        class="mt-1 break-all text-xs text-amber-600"
+                    >
+                        {{ modelsWarning }}
                     </div>
                 </a-form-item>
                 <div class="text-xs text-gray-400">
