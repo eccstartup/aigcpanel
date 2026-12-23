@@ -1,4 +1,4 @@
-## [Unreleased]
+## v2.10.0 RouterPlus 模型目录统一接入，Agent 文案生成上线
 
 - 优化：RouterPlus 添加文本模型时自动通过 routerplus 的模型发现接口加载当前连接的可用模型列表，选择连接后可直接下拉选择模型，也支持刷新和手动输入；获取失败时回退到示例模型
 - 优化：阿里云百炼的多能力适配器也可由 `~/.config/routerplus/config.json` 托管——连接设置 `provider: "alibaba"` 和 `params.aigcpanelAdapter: "aliyunBailian"`，模型/音色/地域参数放在同一连接的 `params` 中；原有记录已自动改为引用该连接
