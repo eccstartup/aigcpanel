@@ -421,6 +421,8 @@ export const serverStore = defineStore("server", {
             });
             // 启动扫描阶段不自动下载：统一由下面的 startup 分支决定「先确认还是直接下」
             await this.refresh({ autoDownload: false });
+            // 云厂商的能力会随适配器更新（例如新增数字人视频），启动时按最新定义补齐
+            await this.refreshApiFunctions();
             this.isReady = true;
             // 启动时不再直接下载：先同步状态，必要时先向用户确认这一批
             this.autoPrepare({ startup: true }).then();
@@ -847,6 +849,7 @@ export const serverStore = defineStore("server", {
                 });
             });
             await this.refresh({ autoDownload: false });
+            await this.refreshApiFunctions();
             // 只自动下载这次新出现的模型，不碰用户选过「稍后」的整批
             const added = this.records
                 .map((record) => record.key)
@@ -942,6 +945,55 @@ export const serverStore = defineStore("server", {
                 if (option?.autoDownload !== false) {
                     this.autoPrepare({ keys: addedKeys }).then();
                 }
+            }
+        },
+        // 云厂商模型的能力列表由 provider 定义决定；升级后已有 API 记录
+        // （尤其是 RouterPlus 适配连接）不用重新保存也能拿到新增的能力。
+        async refreshApiFunctions() {
+            const records = this.records.filter(
+                (record) => record.type === EnumServerType.API,
+            );
+            let changed = false;
+            for (const record of records) {
+                const config = record.apiConfig || {};
+                const providerId = String(config.provider || "");
+                if (!providerId) {
+                    continue;
+                }
+                try {
+                    const res = await $mapi.server.apiProviderFunctions(
+                        providerId,
+                        config,
+                    );
+                    if (res?.code !== 0 || !res.data) {
+                        continue;
+                    }
+                    const functions = res.data as Record<string, any>;
+                    const names = Object.keys(functions);
+                    if (!names.length) {
+                        continue;
+                    }
+                    const sameFunctions =
+                        JSON.stringify(record.functions) ===
+                        JSON.stringify(names);
+                    const sameConfig =
+                        JSON.stringify(record.config?.functions) ===
+                        JSON.stringify(functions);
+                    if (sameFunctions && sameConfig) {
+                        continue;
+                    }
+                    record.functions = names;
+                    record.config = {
+                        ...(record.config || {}),
+                        functions,
+                    };
+                    changed = true;
+                } catch (e) {
+                    // 配置暂时不可读时保留旧能力，不影响启动
+                }
+            }
+            if (changed) {
+                await this.sync();
             }
         },
         async prepareForTask(bizId: string, bizParam: any) {

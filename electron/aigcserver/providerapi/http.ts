@@ -88,6 +88,7 @@ export const vendorMessage = (body: any): string => {
         body.error?.msg,
         body.message,
         body.msg,
+        body.reason,
         body.detail,
         body.base_resp?.status_msg,
         body.data?.message,

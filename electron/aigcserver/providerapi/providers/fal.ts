@@ -6,7 +6,7 @@ import type {
     ApiParamDef,
     ApiProviderDefinition,
 } from "../types";
-import { paramNumber, paramString, truncate } from "../util";
+import { paramBool, paramNumber, paramString, truncate } from "../util";
 import {
     customBaseUrl,
     ensureUrl,
@@ -19,9 +19,9 @@ const DEFAULT_IMAGE_MODEL = "fal-ai/flux/dev";
 const DEFAULT_IMAGE_EDIT_MODEL = "fal-ai/flux/dev/image-to-image";
 const DEFAULT_VIDEO_MODEL = "fal-ai/kling-video/v2.5-turbo/pro/text-to-video";
 const DEFAULT_I2V_MODEL = "fal-ai/kling-video/v2.5-turbo/pro/image-to-video";
+const DEFAULT_AVATAR_MODEL = "fal-ai/bytedance/omnihuman/v1.5";
 
-const apiBase = (config: ApiConfig): string =>
-    customBaseUrl(config, BASE_URL);
+const apiBase = (config: ApiConfig): string => customBaseUrl(config, BASE_URL);
 
 const headers = (ctx: ApiCallContext): Record<string, string> => ({
     Authorization: `Key ${requireSecret(ctx, "apiKey")}`,
@@ -131,6 +131,37 @@ const videoParams = (config: ApiConfig): ApiParamDef[] => [
     },
 ];
 
+const avatarParams = (config: ApiConfig): ApiParamDef[] => [
+    {
+        name: "prompt",
+        titleKey: "apiParam.promptOptional",
+        type: "textarea",
+        placeholder: t("apiParam.promptPlaceholder"),
+    },
+    {
+        name: "model",
+        titleKey: "apiParam.model",
+        type: "input",
+        defaultValue: config.avatarModel || DEFAULT_AVATAR_MODEL,
+    },
+    {
+        name: "resolution",
+        titleKey: "apiParam.resolution",
+        type: "select",
+        defaultValue: "720p",
+        options: [
+            { value: "720p", labelKey: "apiOption.res720" },
+            { value: "1080p", labelKey: "apiOption.res1080" },
+        ],
+    },
+    {
+        name: "turboMode",
+        titleKey: "apiParam.turboMode",
+        type: "switch",
+        defaultValue: false,
+    },
+];
+
 const extractUrl = (res: any, kind: "image" | "video"): string | null => {
     const candidates =
         kind === "image"
@@ -215,10 +246,7 @@ const runModel = async (
         kind === "image" ? "png" : "mp4",
         {
             signal: ctx.signal,
-            maxBytes:
-                kind === "image"
-                    ? 200 * 1024 * 1024
-                    : 1024 * 1024 * 1024,
+            maxBytes: kind === "image" ? 200 * 1024 * 1024 : 1024 * 1024 * 1024,
         },
     );
 };
@@ -285,8 +313,68 @@ const fal: ApiProviderDefinition = {
             defaultValue: DEFAULT_I2V_MODEL,
             advanced: true,
         },
+        {
+            name: "avatarModel",
+            titleKey: "apiField.defaultAvatarModel",
+            type: "input",
+            defaultValue: DEFAULT_AVATAR_MODEL,
+            advanced: true,
+        },
     ],
     capabilities: [
+        {
+            function: "videoGen",
+            titleKey: "apiCapability.videoGen",
+            params: avatarParams,
+            run: async (ctx, data) => {
+                const video = String(data?.video || "");
+                const audio = String(data?.audio || "");
+                if (!video) {
+                    throw new ApiError("config", {
+                        message: t("apiError.videoRequired"),
+                    });
+                }
+                if (!audio) {
+                    throw new ApiError("config", {
+                        message: t("apiError.audioRequired"),
+                    });
+                }
+                const resolution = paramString(data, "resolution", "720p");
+                // OmniHuman v1.5: 720p 支持 60 秒以内，1080p 支持 30 秒以内。
+                const maxSeconds = resolution === "1080p" ? 29.5 : 59.5;
+                const image = await ctx.media.imageToDataUri(video, {
+                    maxBytes: 5 * 1024 * 1024,
+                    maxEdge: 2048,
+                });
+                const sound = await ctx.media.prepareAudio(audio, {
+                    maxSeconds,
+                    maxBytes: 10 * 1024 * 1024,
+                });
+                const input: any = {
+                    image_url: image,
+                    audio_url: ctx.media.fileToDataUri(
+                        sound,
+                        ctx.media.audioMime(sound),
+                    ),
+                    resolution,
+                    turbo_mode: paramBool(data, "turboMode", false),
+                };
+                const prompt = String(data?.prompt || "").trim();
+                if (prompt) {
+                    input.prompt = prompt;
+                }
+                return await runModel(
+                    ctx,
+                    paramString(
+                        data,
+                        "model",
+                        ctx.config.avatarModel || DEFAULT_AVATAR_MODEL,
+                    ),
+                    input,
+                    "video",
+                );
+            },
+        },
         {
             function: "textToImage",
             titleKey: "apiCapability.textToImage",
@@ -335,8 +423,7 @@ const fal: ApiProviderDefinition = {
                     paramString(
                         data,
                         "model",
-                        ctx.config.imageEditModel ||
-                            DEFAULT_IMAGE_EDIT_MODEL,
+                        ctx.config.imageEditModel || DEFAULT_IMAGE_EDIT_MODEL,
                     ),
                     {
                         prompt,
@@ -361,11 +448,7 @@ const fal: ApiProviderDefinition = {
                 const input: any = {
                     prompt,
                     duration: paramString(data, "duration", "5"),
-                    aspect_ratio: paramString(
-                        data,
-                        "aspectRatio",
-                        "16:9",
-                    ),
+                    aspect_ratio: paramString(data, "aspectRatio", "16:9"),
                 };
                 const negativePrompt = paramString(
                     data,
@@ -402,11 +485,7 @@ const fal: ApiProviderDefinition = {
                     prompt: String(data?.prompt || "").trim(),
                     image_url: image,
                     duration: paramString(data, "duration", "5"),
-                    aspect_ratio: paramString(
-                        data,
-                        "aspectRatio",
-                        "16:9",
-                    ),
+                    aspect_ratio: paramString(data, "aspectRatio", "16:9"),
                 };
                 return await runModel(
                     ctx,

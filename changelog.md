@@ -1,3 +1,12 @@
+## [Unreleased]
+
+- 新增：接入云厂商新增 4 家数字人视频厂商——阿里云百炼（wan2.2-s2v）、百度千帆（K-Avatar）、Vidu 生数科技（S2-Avatar）、fal.ai（OmniHuman v1.5）；「仅显示支持『数字人视频』的厂商」从 4 家扩到 8 家
+- 优化：阿里云百炼 wan2.2-s2v 先通过百炼临时文件上传换取 URL，音频超过 20 秒自动分段生成再拼接；百度千帆 K-Avatar、Vidu 直接使用 Base64，fal.ai 使用 Data URI，都不需要本机提供公网地址
+- 新增：RouterPlus `params.aigcpanelAdapter` 支持 `qianfan`、`vidu`、`fal`，并让 `aliyunBailian` 适配连接直接带上数字人视频能力；RouterPlus 模型目录的「数字人视频」筛选与「RouterPlus 连接」下拉都会列出这些适配连接，Key 统一从 `~/.config/routerplus/config.json` 读取
+- 优化：启动时按最新厂商定义补齐已有云厂商模型的能力列表，原来接好的阿里云百炼 RouterPlus 连接不用重新保存就能看到「数字人视频」
+- 优化：云厂商文档补齐此前漏掉的智谱 GLM、百度千帆、硅基流动、Stability AI、Black Forest Labs、fal.ai 支持列表
+- 修复：语音合成任务成功后没有从持久化队列中移除，重启后会被重复执行；临时文件被自动清理后会变成「文件未找到」失败，导致「数字人合成 → 选择声音」里看不到已生成的音频
+
 ## v2.10.0 RouterPlus 模型目录统一接入，Agent 文案生成上线
 
 - 新增：设置 → 基础设置新增摄像头权限、麦克风权限开关，未授权时打开开关会跳转到系统设置对应页面，返回后自动刷新授权状态

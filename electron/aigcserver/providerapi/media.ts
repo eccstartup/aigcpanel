@@ -289,11 +289,11 @@ const fileToDataUri = (file: string, mime?: string): string => {
  */
 const imageToDataUri = async (
     input: string,
-    option?: { maxBytes?: number; maxEdge?: number },
+    option?: { maxBytes?: number; maxEdge?: number; forceJpeg?: boolean },
 ): Promise<string> => {
     const maxBytes = option?.maxBytes || 10 * 1024 * 1024;
     const source = isImageFile(input) ? input : await firstFrame(input);
-    if (fileSize(source) <= maxBytes) {
+    if (!option?.forceJpeg && fileSize(source) <= maxBytes) {
         return fileToDataUri(source);
     }
     const edges = [option?.maxEdge || 2048, 1536, 1024, 768, 512].filter(

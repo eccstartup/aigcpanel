@@ -12,9 +12,10 @@
  *   image_generation -> textToImage
  *   image_edit -> imageToImage
  *
- * The selected endpoint (`config.target = "<providerId>::<endpointId>"`)
- * decides which capability a record exposes. Async / provider-specific AIGC
- * endpoints are intentionally left out of this first cut.
+ * The selected connection (`config.connection`) decides which capability a
+ * record exposes. Connections whose params set `aigcpanelAdapter` delegate
+ * to the in-app vendor adapters below (including the asynchronous digital
+ * human video capability).
  */
 import { t } from "../../../config/lang";
 import {
@@ -43,6 +44,9 @@ import {
     resolveRouterplusCatalogConnection,
 } from "../../../lib/routerplusConfig";
 import aliyunBailian from "./aliyunBailian";
+import qianfan from "./qianfan";
+import vidu from "./vidu";
+import fal from "./fal";
 
 const DEFAULT_IMAGE_MODEL = "gpt-image-1";
 const DEFAULT_TTS_MODEL = "gpt-4o-mini-tts";
@@ -52,20 +56,17 @@ const DEFAULT_VOICE = "alloy";
 /** In-app adapters a config.json connection can delegate to (multi-capability). */
 const AIGC_ADAPTERS: Record<string, ApiProviderDefinition> = {
     aliyunBailian,
+    qianfan,
+    vidu,
+    fal,
 };
 
 const adapterConfig = (view: any): ApiConfig => {
-    const p = view?.params || {};
+    const p: Record<string, any> = { ...(view?.params || {}) };
+    delete p.aigcpanelAdapter;
     return {
-        provider: "aliyunBailian",
-        region: p.region || "cn-beijing",
-        baseUrl: p.baseUrl || "",
-        workspaceId: p.workspaceId || "",
-        defaultVoice: p.defaultVoice || "Cherry",
-        ttsModel: p.ttsModel || "",
-        videoModel: p.videoModel || "",
-        imageModel: p.imageModel || "",
-        asrModel: p.asrModel || "",
+        ...p,
+        provider: String(view?.adapter || ""),
     };
 };
 
@@ -526,6 +527,16 @@ const buildFields = (withOptions: boolean): ApiProviderFieldDef[] => {
 };
 
 const capabilityDefs = [
+    {
+        function: "videoGen" as ApiCapabilityFunction,
+        titleKey: "apiCapability.videoGen",
+        params: (): ApiParamDef[] => [],
+        run: async () => {
+            throw new ApiError("unsupported", {
+                message: t("apiError.routerplusAdapterRequired"),
+            });
+        },
+    },
     {
         function: "textToImage" as ApiCapabilityFunction,
         titleKey: "apiCapability.textToImage",

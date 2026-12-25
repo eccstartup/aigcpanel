@@ -7,6 +7,7 @@ import { useTaskRecords } from "../../../../hooks/taskRecords";
 import { doCopy } from "../../../../components/common/util";
 import ServerTaskResultParam from "../../../../components/Server/ServerTaskResultParam.vue";
 import TaskCard from "../../../../components/common/TaskCard.vue";
+import Router from "../../../../router";
 
 const visible = ref(false);
 
@@ -33,6 +34,13 @@ const show = () => {
     visible.value = true;
     // Reopen with fresh rows: the dialog stays mounted while the page changes
     doRefresh();
+};
+
+const goSynthesis = () => {
+    visible.value = false;
+    Router.push({ path: "/video", query: { tab: "soundGenerate" } }).catch(
+        () => {},
+    );
 };
 
 const load = async (id: number) => {
@@ -82,6 +90,14 @@ defineExpose({
                             simple
                         />
                     </div>
+                </div>
+                <div v-if="total === 0" class="py-12 text-center">
+                    <div class="text-gray-400">
+                        {{ $t("voice.selectSoundEmpty") }}
+                    </div>
+                    <a-button class="mt-4" type="primary" @click="goSynthesis">
+                        {{ $t("voice.goSynthesis") }}
+                    </a-button>
                 </div>
                 <div v-for="r in recordsForPage" :key="r.id">
                     <TaskCard class="mt-3" :record="r">

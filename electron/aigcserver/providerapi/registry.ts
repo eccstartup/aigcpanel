@@ -27,6 +27,7 @@ import gemini from "./providers/gemini";
 import zhipu from "./providers/zhipu";
 import qianfan from "./providers/qianfan";
 import siliconflow from "./providers/siliconflow";
+import vidu from "./providers/vidu";
 import stability from "./providers/stability";
 import bfl from "./providers/bfl";
 import fal from "./providers/fal";
@@ -43,6 +44,7 @@ const definitions: ApiProviderDefinition[] = [
     zhipu,
     qianfan,
     siliconflow,
+    vidu,
     elevenlabs,
     heygen,
     did,

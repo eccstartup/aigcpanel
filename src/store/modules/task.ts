@@ -358,7 +358,15 @@ export const taskStore = defineStore("task", {
                 });
             // console.log('task._runExecute.end', JSON.stringify(this.records))
             // delete
+            const beforeDelete = this.records.length;
             this.records = this.records.filter((r) => r.status !== "delete");
+            // A task that just finished successFunc is marked delete outside
+            // this function; sync the removal as well. Otherwise the stale
+            // success record stays in storage and is executed again on the
+            // next launch — long after its temp file has been cleaned up.
+            if (this.records.length !== beforeDelete) {
+                changed = true;
+            }
             // sync
             if (changed) {
                 this.sync().then();

@@ -75,6 +75,8 @@
     "soundVoice.select": "选择语音音色",
     "soundVoice.selectRequired": "请选择语音音色",
     "soundVoice.title": "音色管理",
+    "voice.goSynthesis": "去语音合成",
+    "voice.selectSoundEmpty": "这里列出「语音合成」成功生成的音频；还没有记录。请先用「音色管理」里的音色去「语音合成」生成，或直接改用「本地文件」。",
     "video.contentVideo": "内容视频",
     "video.loopBroadcast": "循环口播",
     "video.loopContent": "循环内容视频",

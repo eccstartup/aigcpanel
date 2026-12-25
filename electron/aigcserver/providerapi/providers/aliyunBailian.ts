@@ -1,5 +1,14 @@
+import fs from "node:fs";
 import { t } from "../../../config/lang";
-import { ApiError, downloadToTemp, httpJson, poll } from "../http";
+import {
+    ApiError,
+    appendFile,
+    createForm,
+    downloadToTemp,
+    formHeaders,
+    httpJson,
+    poll,
+} from "../http";
 import type {
     ApiCallContext,
     ApiConfig,
@@ -7,7 +16,7 @@ import type {
     ApiProviderDefinition,
     ApiVoiceOption,
 } from "../types";
-import { paramBool, paramString, truncate } from "../util";
+import { extOf, paramBool, paramString, truncate } from "../util";
 import {
     ensureUrl,
     pickImageInput,
@@ -19,10 +28,16 @@ import {
 const TTS_URL = "/api/v1/services/aigc/multimodal-generation/generation";
 const CLONE_URL = "/api/v1/services/audio/tts/customization";
 const VIDEO_URL = "/api/v1/services/aigc/video-generation/video-synthesis";
+const AVATAR_URL = "/api/v1/services/aigc/image2video/video-synthesis";
 const IMAGE_URL = "/api/v1/services/aigc/text2image/image-synthesis";
+const UPLOADS_URL = "/api/v1/uploads";
 const DEFAULT_TTS_MODEL = "qwen3-tts-flash";
 const DEFAULT_VIDEO_MODEL = "wan2.5-t2v-preview";
 const DEFAULT_IMAGE_MODEL = "wanx2.1-t2i-turbo";
+const DEFAULT_AVATAR_MODEL = "wan2.2-s2v";
+/** wan2.2-s2v 单次音频必须小于 20 秒，超过时按段拆分再拼接。 */
+const AVATAR_MAX_SECONDS = 19.5;
+const AVATAR_SPLIT_SECONDS = 18;
 
 const REGION_IDS = new Set([
     "cn-beijing",
@@ -353,7 +368,11 @@ const waitTask = async (
                     : [];
                 return results[0]?.url || null;
             }
-            return res?.output?.video_url || null;
+            return (
+                res?.output?.video_url ||
+                res?.output?.results?.video_url ||
+                null
+            );
         },
         {
             interval: 5000,
@@ -366,10 +385,7 @@ const waitTask = async (
         kind === "video" ? "mp4" : "png",
         {
             signal: ctx.signal,
-            maxBytes:
-                kind === "video"
-                    ? 1024 * 1024 * 1024
-                    : 200 * 1024 * 1024,
+            maxBytes: kind === "video" ? 1024 * 1024 * 1024 : 200 * 1024 * 1024,
         },
     );
 };
@@ -379,6 +395,260 @@ const waitVideo = async (
     taskId: string,
 ): Promise<string> => {
     return await waitTask(ctx, taskId, "video");
+};
+
+const avatarBaseUrl = (config: ApiConfig): string => {
+    const custom = String(config.baseUrl || "").trim();
+    if (!/^https?:\/\//i.test(custom) && regionId(config) !== "cn-beijing") {
+        throw new ApiError("config", {
+            message: t("apiError.aliyunAvatarRegion"),
+        });
+    }
+    return baseUrl(config);
+};
+
+/** 百炼临时文件上传凭证与 wan2.2-s2v 一样，只提供北京地域。 */
+const uploadApiUrl = (config: ApiConfig): string => {
+    const custom = String(config.baseUrl || "").trim();
+    if (/^https?:\/\//i.test(custom)) {
+        return custom.replace(/\/+$/, "") + UPLOADS_URL;
+    }
+    return "https://dashscope.aliyuncs.com" + UPLOADS_URL;
+};
+
+/**
+ * 百炼的 wan2.2-s2v 只能读取公网 URL。先用「上传文件获取临时 URL」
+ * 把本地文件放进百炼的临时 OSS，拿到 oss:// 地址后再提交生成任务。
+ */
+const uploadTempFile = async (
+    ctx: ApiCallContext,
+    file: string,
+    model: string,
+): Promise<string> => {
+    const policyRes = await httpJson({
+        method: "GET",
+        url: uploadApiUrl(ctx.config),
+        params: { action: "getPolicy", model },
+        headers: headers(ctx),
+        signal: ctx.signal,
+        timeout: 60_000,
+    });
+    const policy = policyRes?.data;
+    if (
+        !policy?.upload_host ||
+        !policy?.policy ||
+        !policy?.signature ||
+        !policy?.upload_dir ||
+        !policy?.oss_access_key_id
+    ) {
+        throw new ApiError("vendor", {
+            detail: truncate(JSON.stringify(policyRes)),
+        });
+    }
+    const name = ctx.media.baseName(file) + "." + (extOf(file) || "bin");
+    const key = policy.upload_dir + "/" + name;
+    const form = await createForm();
+    form.append("OSSAccessKeyId", policy.oss_access_key_id);
+    form.append("Signature", policy.signature);
+    form.append("policy", policy.policy);
+    form.append("x-oss-object-acl", policy.x_oss_object_acl);
+    form.append(
+        "x-oss-forbid-overwrite",
+        String(policy.x_oss_forbid_overwrite),
+    );
+    form.append("key", key);
+    form.append("success_action_status", "200");
+    appendFile(form, "file", file, { filename: name });
+    await httpJson({
+        method: "POST",
+        url: policy.upload_host,
+        headers: formHeaders(form),
+        data: form,
+        signal: ctx.signal,
+        timeout: 600_000,
+    });
+    return "oss://" + key;
+};
+
+const uploadTempFileCached = async (
+    ctx: ApiCallContext,
+    file: string,
+    model: string,
+): Promise<string> => {
+    const hash = await ctx.media.sha256File(file);
+    const kind = "avatar-upload-" + model;
+    const cached = await ctx.assets.get(
+        ctx.serverId,
+        "aliyunBailian",
+        kind,
+        hash,
+    );
+    if (cached) {
+        return cached;
+    }
+    const url = await uploadTempFile(ctx, file, model);
+    await ctx.assets.set(
+        ctx.serverId,
+        "aliyunBailian",
+        kind,
+        hash,
+        url,
+        Date.now() + 47 * 3600 * 1000,
+    );
+    return url;
+};
+
+const avatarAudioParts = async (
+    ctx: ApiCallContext,
+    audio: string,
+): Promise<string[]> => {
+    const prepared = await ctx.media.prepareAudio(audio, {
+        maxSeconds: 300,
+        maxBytes: 15 * 1024 * 1024,
+    });
+    const duration = await ctx.media.probeDuration(prepared);
+    if (!duration || duration <= AVATAR_MAX_SECONDS) {
+        return [prepared];
+    }
+    const count = Math.ceil(duration / AVATAR_SPLIT_SECONDS);
+    const chunk = duration / count;
+    const parts: string[] = [];
+    for (let i = 0; i < count; i++) {
+        const part = await ctx.media.tempFile("mp3", "api-avatar-audio");
+        await ctx.media.runFfmpeg([
+            "-i",
+            prepared,
+            "-ss",
+            (i * chunk).toFixed(3),
+            "-t",
+            chunk.toFixed(3),
+            "-vn",
+            "-ac",
+            "1",
+            "-ar",
+            "44100",
+            "-c:a",
+            "libmp3lame",
+            "-b:a",
+            "128k",
+            part,
+        ]);
+        parts.push(part);
+    }
+    return parts;
+};
+
+const concatAvatarVideos = async (
+    ctx: ApiCallContext,
+    files: string[],
+): Promise<string> => {
+    if (files.length <= 1) {
+        return files[0];
+    }
+    const list = await ctx.media.tempFile("txt", "api-avatar-concat");
+    fs.writeFileSync(
+        list,
+        files.map((file) => `file '${file.replace(/'/g, "'\\''")}'\n`).join(""),
+    );
+    const output = await ctx.media.tempFile("mp4", "api-avatar-concat");
+    await ctx.media.runFfmpeg([
+        "-f",
+        "concat",
+        "-safe",
+        "0",
+        "-i",
+        list,
+        "-c",
+        "copy",
+        output,
+    ]);
+    return output;
+};
+
+const avatarParams = (config: ApiConfig): ApiParamDef[] => [
+    {
+        name: "model",
+        titleKey: "apiParam.model",
+        type: "input",
+        defaultValue: config.avatarModel || DEFAULT_AVATAR_MODEL,
+    },
+    {
+        name: "resolution",
+        titleKey: "apiParam.resolution",
+        type: "select",
+        defaultValue: "480P",
+        options: [
+            { value: "480P", labelKey: "apiOption.res480" },
+            { value: "720P", labelKey: "apiOption.res720" },
+        ],
+    },
+];
+
+const runAvatar = async (ctx: ApiCallContext, data: any): Promise<string> => {
+    const video = String(data?.video || "");
+    const audio = String(data?.audio || "");
+    if (!video) {
+        throw new ApiError("config", {
+            message: t("apiError.videoRequired"),
+        });
+    }
+    if (!audio) {
+        throw new ApiError("config", {
+            message: t("apiError.audioRequired"),
+        });
+    }
+    const model = paramString(
+        data,
+        "model",
+        ctx.config.avatarModel || DEFAULT_AVATAR_MODEL,
+    );
+    const resolution = paramString(data, "resolution", "480P");
+    const imageDataUri = await ctx.media.imageToDataUri(video, {
+        maxBytes: 10 * 1024 * 1024,
+        maxEdge: 4096,
+    });
+    const mime = imageDataUri.slice(5, imageDataUri.indexOf(";"));
+    const ext =
+        mime === "image/png"
+            ? "png"
+            : mime === "image/webp"
+              ? "webp"
+              : mime === "image/bmp"
+                ? "bmp"
+                : "jpg";
+    const imageFile = await ctx.media.writeBase64(
+        imageDataUri.slice(imageDataUri.indexOf(",") + 1),
+        ext,
+    );
+    const imageUrl = await uploadTempFileCached(ctx, imageFile, model);
+    const videos: string[] = [];
+    for (const part of await avatarAudioParts(ctx, audio)) {
+        const audioUrl = await uploadTempFileCached(ctx, part, model);
+        const res = await httpJson({
+            method: "POST",
+            url: avatarBaseUrl(ctx.config) + AVATAR_URL,
+            headers: {
+                ...headers(ctx),
+                "X-DashScope-Async": "enable",
+                "X-DashScope-OssResourceResolve": "enable",
+            },
+            data: {
+                model,
+                input: { image_url: imageUrl, audio_url: audioUrl },
+                parameters: { resolution },
+            },
+            signal: ctx.signal,
+            timeout: 180_000,
+        });
+        const taskId = res?.output?.task_id;
+        if (!taskId) {
+            throw new ApiError("vendor", {
+                detail: truncate(JSON.stringify(res)),
+            });
+        }
+        videos.push(await waitVideo(ctx, String(taskId)));
+    }
+    return await concatAvatarVideos(ctx, videos);
 };
 
 const imageParams = (config: ApiConfig): ApiParamDef[] => [
@@ -434,10 +704,7 @@ const imageParams = (config: ApiConfig): ApiParamDef[] => [
     },
 ];
 
-const createImage = async (
-    ctx: ApiCallContext,
-    data: any,
-): Promise<string> => {
+const createImage = async (ctx: ApiCallContext, data: any): Promise<string> => {
     const prompt = String(data?.prompt || "").trim();
     if (!prompt) {
         throw new ApiError("config", {
@@ -662,6 +929,14 @@ const aliyunBailian: ApiProviderDefinition = {
             advanced: true,
         },
         {
+            name: "avatarModel",
+            titleKey: "apiField.defaultAvatarModel",
+            type: "input",
+            defaultValue: DEFAULT_AVATAR_MODEL,
+            advanced: true,
+            helpKey: "apiProvider.aliyunBailian.avatarHelp",
+        },
+        {
             name: "imageModel",
             titleKey: "apiField.defaultImageModel",
             type: "input",
@@ -677,6 +952,12 @@ const aliyunBailian: ApiProviderDefinition = {
         },
     ],
     capabilities: [
+        {
+            function: "videoGen",
+            titleKey: "apiCapability.videoGen",
+            params: avatarParams,
+            run: async (ctx, data) => await runAvatar(ctx, data),
+        },
         {
             function: "soundTts",
             titleKey: "apiCapability.soundTts",
